@@ -21,4 +21,10 @@ def build(rules: dict, profile: dict) -> dict:
     gpu = {**rules["gpu"], **wants_gpu, "allowed": allowed, "watts_limit": limit}
     ssd = {**rules["ssd"], **wants_ssd,
            "nvme_only": profile["setup"]["motherboard"].get("m2_slots", 0) > 0}
-    return {**rules, "gpu": gpu, "ssd": ssd, "delivery": profile.get("delivery", {})}
+    targets = {str(k).lower(): float(v) for k, v in (profile.get("alerts", {}).get("targets") or {}).items()}
+    for key in targets:
+        if key != "ssd" and key not in rules["gpu"]["catalog"]:
+            raise ValueError(f"Alvo de preço para modelo desconhecido: {key!r}")
+        if key != "ssd" and key not in allowed:
+            raise ValueError(f"{key!r} passa do limite de consumo da sua fonte ({limit:.0f}W); troque a fonte no perfil ou tire o alvo")
+    return {**rules, "gpu": gpu, "ssd": ssd, "delivery": profile.get("delivery", {}), "targets": targets}

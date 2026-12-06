@@ -27,6 +27,17 @@ def format_message(ranked: dict[str, list[Offer]], today: str, gpu_max: float, s
     return "\n".join(lines)
 
 
+def format_alert(hits: list[Offer], targets: dict[str, float]) -> str:
+    lines = ["🚨 *ALERTA DE PREÇO-ALVO*"]
+    for o in hits:
+        t = targets.get(o.model_key if o.category == "gpu" else "ssd", o.price)
+        name = o.title if len(o.title) <= 70 else o.title[:67] + "..."
+        lines.append(f"\n{brl(o.price)} (alvo {brl(t)}) – {name}\n{o.url}")
+        if o.international:
+            lines.append("⚠️ Internacional: confira imposto no carrinho, prazo e garantia.")
+    return "\n".join(lines)
+
+
 def _chunks(text: str):
     buf = ""
     for block in text.split("\n\n"):

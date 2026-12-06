@@ -15,6 +15,13 @@ def _token() -> str | None:
     return r.json()["access_token"]
 
 
+def _is_international(item: dict) -> bool:
+    """Heurística: o campo exato da API deve ser confirmado numa busca real (ver README).
+    Anúncios de fora costumam vir com título em espanhol ("Tarjeta de Video")."""
+    mode = item.get("international_delivery_mode")
+    return (mode not in (None, "none")) or "tarjeta" in item.get("title", "").lower()
+
+
 def parse(payload: dict, category: str):
     """Converte a resposta JSON da busca do ML em Offers (só itens novos)."""
     from ..models import Offer
@@ -26,6 +33,7 @@ def parse(payload: dict, category: str):
             url=it["permalink"], category=category,
             free_shipping=bool(it.get("shipping", {}).get("free_shipping")),
             official_store=bool(it.get("official_store_id")),
+            international=_is_international(it),
         )
 
 

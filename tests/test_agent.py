@@ -60,3 +60,39 @@ def test_rss_and_atom_parsing():
               <link href="https://x/1"/></entry></feed>"""
     assert [o.price for o in rss.parse(atom, cat)] == [1799.0]
     assert rss.extract_price("por R$ 59") == 59.0 and rss.extract_price("De R$ 1.000 por R$ 799,90") == 799.90 and rss.extract_price("sem preço") is None
+
+
+def test_target_alerts_and_dedup():
+    from datetime import date
+    from agent import alerts, notify
+    from agent.history import History
+    from agent.models import Offer
+    targets = {"rtx 5060": 2400.0}
+    mk = lambda price, url, intl=False: Offer("ML", "Placa RTX 5060 8GB", price, url, "gpu", "rtx 5060", international=intl)
+    offers = [mk(2300, "u1"), mk(2500, "u2"), mk(2399, "u3", True),
+              Offer("ML", "RTX 5050", 100, "u4", "gpu", "rtx 5050")]
+    hits = alerts.find(offers, targets)
+    assert [o.url for o in hits] == ["u1", "u3"]                       # u2 acima do alvo; 5050 sem alvo
+    h = History(":memory:")
+    assert len(h.new_alerts(hits)) == 2
+    h.mark_alerted(hits, date(2026, 12, 6))
+    assert h.new_alerts(hits) == []                                    # não repete o mesmo alerta
+    assert [o.url for o in h.new_alerts([mk(2200, "u1")])] == ["u1"]   # preço caiu mais: avisa de novo
+    msg = notify.format_alert(hits, targets)
+    assert "ALERTA" in msg and "Internacional" in msg and "R$ 2.300,00" in msg
+
+
+def test_profile_rejects_bad_targets():
+    import pytest
+    bad = {**PROFILE, "alerts": {"targets": {"rtx 9999": 1000}}}
+    with pytest.raises(ValueError):
+        profile.build(RULES, bad)
+    too_strong = {**PROFILE, "alerts": {"targets": {"rtx 4070": 2000}}}
+    with pytest.raises(ValueError):
+        profile.build(RULES, too_strong)
+
+
+def test_ml_international_flag():
+    from agent.sources import mercadolivre
+    payload = {"results": [{"title": "Tarjeta De Video RTX 5050", "price": 2479.0, "permalink": "x", "condition": "new"}]}
+    assert next(mercadolivre.parse(payload, "gpu")).international is True

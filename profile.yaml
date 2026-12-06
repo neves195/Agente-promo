@@ -19,5 +19,12 @@ wants:
     max_price: 1000
     min_price: 250
 
+alerts:
+  # Avisa no WhatsApp quando uma oferta que passou nos filtros chegar no preço-alvo (R$).
+  # Chaves: modelo de GPU do catálogo do config.yaml, ou "ssd" para qualquer SSD aprovado.
+  targets:
+    "rtx 5060": 2400
+    "rtx 5050": 1900     # valor de partida: ajuste ao que você considera uma boa compra
+
 delivery:
   channel: whatsapp                  # o número/chave ficam em variáveis de ambiente

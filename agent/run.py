@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from . import filters, notify, profile as profile_mod
+from . import alerts, filters, notify, profile as profile_mod
 from .history import History
 from .scoring import rank
 from .sources import mercadolivre, rss
@@ -79,7 +79,15 @@ def main(argv=None):
 
     msg = notify.format_message(ranked, today.strftime("%d/%m/%Y"), cfg["gpu"]["max_price"], cfg["ssd"]["max_price"])
     print(msg)
+
+    hits = hist.new_alerts(alerts.find(offers, cfg["targets"]))
+    alert_msg = notify.format_alert(hits, cfg["targets"]) if hits else None
+    if alert_msg:
+        print("\n" + alert_msg)
     if not (args.dry_run or args.fixtures):
+        if alert_msg:                       # o alerta vai primeiro, separado do resumo do dia
+            notify.send_whatsapp(alert_msg, cfg["whatsapp"]["provider"])
+            hist.mark_alerted(hits, today)
         notify.send_whatsapp(msg, cfg["whatsapp"]["provider"])
         print("\n[enviado no WhatsApp]")
 

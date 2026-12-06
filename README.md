@@ -87,6 +87,21 @@ python -m agent.run --check-feeds                             # testa os feeds d
 
 Cole as URLs em `sources.rss.feeds` e ligue `enabled: true`.
 
+### Alertas de preço-alvo
+Em `profile.yaml`, seção `alerts.targets`, defina o preço (R$) que você considera uma boa compra por modelo:
+
+```yaml
+alerts:
+  targets:
+    "rtx 5060": 2400
+    "rtx 5050": 1900
+```
+
+Quando uma oferta que passou nos filtros chega nesse valor, o agente manda uma mensagem **separada** de alerta, antes do resumo do dia.
+Cada anúncio só gera alerta uma vez, a não ser que o preço caia ainda mais. Anúncios internacionais vêm com um aviso
+para conferir imposto, prazo e garantia. Também vale a chave `"ssd"` para qualquer SSD aprovado.
+Modelos que não cabem na fonte do perfil são rejeitados na configuração.
+
 ### Agendamento diário
 
 O workflow `.github/workflows/daily.yml` roda todo dia às 08h (Brasília). Basta cadastrar os segredos
