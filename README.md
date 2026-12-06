@@ -1,0 +1,130 @@
+# 🖥️ PC Deal Agent
+
+> Um agente que procura as melhores ofertas de peças de computador, **só entre as que cabem no seu PC**, e avisa você no WhatsApp.
+
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Status](https://img.shields.io/badge/status-protótipo-yellow)
+![Entrega](https://img.shields.io/badge/entrega-WhatsApp-25D366?logo=whatsapp&logoColor=white)
+
+## 💡 A ideia
+
+Comprar peça de PC dá trabalho: preço muda todo dia, tem anúncio falso, e nem toda placa de vídeo
+funciona com a sua fonte ou cabe no seu gabinete. O **PC Deal Agent** resolve isso em três passos:
+
+1. **Você descreve o seu PC** e o que quer comprar (`profile.yaml`).
+2. **O agente busca ofertas** no Mercado Livre e em feeds de comunidades de promoção.
+3. **Ele filtra, ranqueia e manda o top 5** por WhatsApp, todo dia de manhã.
+
+O caso de uso que originou o projeto: trocar a placa de vídeo (até R$ 2.500) e adicionar um SSD NVMe
+de 1TB (até R$ 1.000) num PC com Ryzen 5 5600, fonte de 500W e gabinete compacto.
+
+## ✨ O que ele faz
+
+| Recurso | Como funciona |
+|---|---|
+| **Compatibilidade** | O perfil do PC vira filtro. Fonte de 500W de entrada ⇒ só GPUs de até 165W. Placa-mãe sem slot M.2 ⇒ aceita SSD SATA. |
+| **Anti-golpe** | Descarta usados, marcas desconhecidas e preços muito abaixo da mediana do grupo (ex.: RTX 4060 por R$ 700). |
+| **Ranking de custo-benefício** | GPU: desempenho por real. SSD: preço por TB. Frete grátis e loja oficial dão bônus. |
+| **Histórico de preços** | Guarda o menor preço por modelo por dia e premia quem está abaixo da mediana dos últimos 30 dias (desconto de verdade, não "de/por" inflado). |
+| **Várias fontes** | API do Mercado Livre + feeds RSS/Atom de comunidades de promoção. |
+| **Entrega** | WhatsApp (CallMeBot ou Twilio), com agendamento diário via GitHub Actions. |
+
+### Exemplo de mensagem
+
+```
+🔥 Ofertas do dia – 05/12/2026
+
+🎮 Placas de vídeo (até R$ 2.500)
+1. R$ 1.599,00 – Placa de Video RX 7600 8GB PowerColor
+https://...
+2. R$ 1.899,90 (12% abaixo do normal) – Gigabyte GeForce RTX 4060 Eagle OC 8GB
+https://...
+
+💾 SSD 1TB (até R$ 1.000)
+1. R$ 359,00 – SSD Lexar NM620 1TB M.2 NVMe
+https://...
+```
+
+## 🚀 Começando
+
+```bash
+git clone https://github.com/neves195/Agente-promo.git
+cd Agente-promo
+pip install -r requirements.txt
+python -m pytest -q                              # testes
+python -m agent.run --fixtures tests/fixtures    # demonstração offline, com dados de exemplo
+```
+
+Com acesso à internet:
+
+```bash
+python -m agent.run --dry-run   # busca de verdade e só imprime
+python -m agent.run             # busca e envia no WhatsApp
+```
+
+## ⚙️ Configuração
+
+| Arquivo | Para quê |
+|---|---|
+| `profile.yaml` | **O seu PC e o que você quer comprar** (placa-mãe, CPU, fonte, orçamentos). É o que muda de pessoa para pessoa. |
+| `config.yaml` | **Regras gerais**: catálogo de GPUs (consumo e desempenho), marcas confiáveis de SSD, lojas, pontuação. |
+
+Segredos ficam **só em variáveis de ambiente** (ou nos *Secrets* do GitHub), nunca nos arquivos:
+
+| Variável | Uso |
+|---|---|
+| `ML_CLIENT_ID`, `ML_CLIENT_SECRET` | App do Mercado Livre (a busca costuma exigir token) |
+| `WHATSAPP_PHONE`, `CALLMEBOT_APIKEY` | WhatsApp via CallMeBot (grátis, uso pessoal) |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` | Alternativa mais estável (`provider: twilio`) |
+
+### Feeds de promoções
+
+```bash
+python -m agent.run --discover https://<site-da-comunidade>   # lista os feeds RSS da página
+python -m agent.run --check-feeds                             # testa os feeds do config.yaml
+```
+
+Cole as URLs em `sources.rss.feeds` e ligue `enabled: true`.
+
+### Agendamento diário
+
+O workflow `.github/workflows/daily.yml` roda todo dia às 08h (Brasília). Basta cadastrar os segredos
+acima em *Settings → Secrets and variables → Actions*.
+
+## 🗂️ Estrutura
+
+```
+agent/
+  profile.py     perfil do PC + regras  ⇒ filtros efetivos
+  filters.py     compatibilidade e anti-golpe
+  scoring.py     ranking de custo-benefício
+  history.py     histórico de preços (SQLite)
+  notify.py      mensagem e envio no WhatsApp
+  run.py         ponto de entrada (CLI)
+  sources/       mercadolivre.py, rss.py
+tests/           testes e dados de exemplo
+profile.yaml     o seu PC
+config.yaml      regras gerais
+```
+
+## 🧭 Status e próximos passos
+
+Este é um **protótipo**. Filtros, ranking, perfil e leitura de feeds estão cobertos por testes com dados de exemplo.
+
+- [ ] Validar a busca real no Mercado Livre (ainda não testada contra a API)
+- [ ] Configurar feeds de comunidades de promoção
+- [ ] Mais lojas (KaBuM, Pichau, Terabyte, Amazon): exigem cuidado, pois bloqueiam bots
+- [ ] Mais categorias de peças (RAM, processador, fonte, placa-mãe)
+- [ ] Verificar o tamanho da placa de vídeo contra o gabinete
+- [ ] **Versão multiusuário:** cada pessoa descreve seu PC em texto livre e um agente com Claude monta o perfil; entrega por Telegram ou WhatsApp Business
+
+## ⚠️ Avisos
+
+- O projeto **não vende nada** e não garante preço, estoque nem compatibilidade: confira sempre na página da loja.
+- Os números de desempenho das placas em `config.yaml` são **estimativas aproximadas**.
+- Respeite os termos de uso das lojas. Prefira APIs oficiais e feeds a *scraping*.
+- Se um dia houver links de afiliado, isso deve ser informado ao usuário de forma clara.
+
+## 📄 Licença
+
+Ainda não definida. Enquanto não houver um arquivo `LICENSE`, todos os direitos ficam com o autor.

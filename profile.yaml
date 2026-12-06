@@ -1,0 +1,23 @@
+# Perfil do usuário: o seu PC e o que você quer comprar.
+# As regras gerais do agente (lojas, marcas, pontuação) ficam em config.yaml.
+
+setup:
+  motherboard: {model: "MSI B450-A PRO MAX", m2_slots: 2, pcie: "3.0"}
+  cpu: {model: "Ryzen 5 5600", tdp_watts: 65, integrated_graphics: false}
+  ram: "16GB Asgard"
+  gpu: "GeForce GTX 1050"            # a que você tem hoje
+  psu: {model: "Draxen 500W", watts: 500, quality: low}   # low | standard | good
+  case: "Pichau CV100"               # (ainda não usado nos filtros)
+  storage: ["SSD 120GB (Windows)", "HD 500GB (jogos)"]
+
+wants:
+  gpu:
+    max_price: 2500
+    min_price: 600                   # abaixo disso quase sempre é golpe/anúncio errado
+  ssd:
+    capacity: "1tb"
+    max_price: 1000
+    min_price: 250
+
+delivery:
+  channel: whatsapp                  # o número/chave ficam em variáveis de ambiente

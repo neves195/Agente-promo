@@ -1,0 +1,62 @@
+import json
+from pathlib import Path
+
+import yaml
+
+from agent import filters, profile
+from agent.run import main
+
+ROOT = Path(__file__).parent.parent
+RULES = yaml.safe_load((ROOT / "config.yaml").read_text())
+PROFILE = yaml.safe_load((ROOT / "profile.yaml").read_text())
+CFG = profile.build(RULES, PROFILE)
+G, S = CFG["gpu"], CFG["ssd"]
+
+
+def test_gpu_models_and_variants():
+    assert filters.match_gpu("Placa RTX4060 8GB PNY", G)[0] == "rtx 4060"
+    assert filters.match_gpu("RTX 4060 Ti 8GB", G)[0] == "rtx 4060 ti"
+    assert filters.match_gpu("RX 7600 XT 16GB", G) is None          # 190W: fora da lista
+    assert filters.match_gpu("RTX 4090", G) is None
+    assert filters.match_gpu("RTX 3050 usada", G) is None
+
+
+def test_ssd_rules():
+    assert filters.match_ssd("SSD Kingston NV3 1TB M.2 NVMe", S) == "ssd:kingston"
+    assert filters.match_ssd("SSD Kingston A400 1TB SATA", S) is None
+    assert filters.match_ssd("SSD Genérico 1TB NVMe", S) is None
+    assert filters.match_ssd("SSD Crucial P3 2TB NVMe", S) is None
+    assert filters.match_ssd("SSD Externo Samsung T7 1TB NVMe", S) is None
+
+
+def test_end_to_end_offline(capsys):
+    main(["--fixtures", str(Path(__file__).parent / "fixtures")])
+    out = capsys.readouterr().out
+    assert "MLB-5" in out and "MLB-12" in out          # RX 7600 e WD SN580 entram
+    assert "MLB-8 " not in out and not out.count("MLB-8\n")   # R$700 numa 4060: suspeito
+    for bad in ("MLB-6", "MLB-7", "MLB-13", "MLB-14", "MLB-15", "MLB-16"):
+        assert (bad + "\n") not in out + "\n"
+
+
+def test_profile_drives_gpu_limit():
+    assert round(G["watts_limit"]) == 165
+    assert "rx 7600" in G["allowed"] and "rtx 3060" not in G["allowed"]
+    strong = {**PROFILE, "setup": {**PROFILE["setup"], "psu": {"watts": 750, "quality": "good"}}}
+    assert "rtx 4070" in profile.build(RULES, strong)["gpu"]["allowed"]
+
+
+def test_no_m2_slot_accepts_sata():
+    old = {**PROFILE, "setup": {**PROFILE["setup"], "motherboard": {"model": "x", "m2_slots": 0}}}
+    assert profile.build(RULES, old)["ssd"]["nvme_only"] is False
+
+
+def test_rss_and_atom_parsing():
+    from agent.run import category_of
+    from agent.sources import rss
+    cat = category_of(CFG)
+    offers = list(rss.parse((Path(__file__).parent / "fixtures/feed.xml").read_text(), cat))
+    assert {(o.category, o.price) for o in offers} == {("gpu", 1349.90), ("ssd", 379.0)}
+    atom = """<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>RTX 4060 8GB R$ 1.799</title>
+              <link href="https://x/1"/></entry></feed>"""
+    assert [o.price for o in rss.parse(atom, cat)] == [1799.0]
+    assert rss.extract_price("por R$ 59") == 59.0 and rss.extract_price("De R$ 1.000 por R$ 799,90") == 799.90 and rss.extract_price("sem preço") is None

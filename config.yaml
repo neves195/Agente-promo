@@ -1,0 +1,59 @@
+# Regras gerais do agente (valem para qualquer usuário). O perfil do usuário fica em profile.yaml.
+
+gpu:
+  queries: ["placa de video rtx", "placa de video rx", "placa de video geforce"]
+  # Catálogo: desempenho relativo APROXIMADO em 1080p (RTX 3050 = 100) e consumo (W).
+  # O agente só mostra modelos que cabem na fonte do perfil (ver psu_limit_factor).
+  catalog:
+    "rtx 3050":    {perf: 100, watts: 130}
+    "rtx 5050":    {perf: 135, watts: 130}
+    "rtx 3060":    {perf: 135, watts: 170}
+    "rtx 4060":    {perf: 150, watts: 115}
+    "rtx 5060":    {perf: 185, watts: 145}
+    "rtx 4060 ti": {perf: 185, watts: 160}
+    "rtx 5060 ti": {perf: 220, watts: 180}
+    "rtx 4070":    {perf: 240, watts: 200}
+    "rx 6600":     {perf: 130, watts: 132}
+    "rx 6600 xt":  {perf: 150, watts: 160}
+    "rx 7600":     {perf: 155, watts: 165}
+    "rx 7600 xt":  {perf: 175, watts: 190}
+    "rx 9060 xt":  {perf: 205, watts: 160}
+  # Consumo máximo da GPU = watts da fonte x fator (fontes de entrada sofrem mais).
+  psu_limit_factor: {low: 0.33, standard: 0.40, good: 0.50}
+  exclude_words: [usado, usada, seminovo, defeito, reparo, sucata, "para pecas", retirada,
+                  mineracao, notebook, laptop, mobile, cooler, suporte, backplate, cabo,
+                  riser, "kit de", "water block", waterblock, bracket]
+
+ssd:
+  queries: ["ssd nvme 1tb", "ssd m.2 nvme 1tb"]
+  trusted_brands: [kingston, wd, "western digital", crucial, lexar, xpg, adata, samsung,
+                   sandisk, corsair, kingspec, patriot, gigabyte, pny, acer, redragon, hikvision]
+  exclude_words: [usado, usada, seminovo, externo, externa, portatil, "case", gabinete,
+                  adaptador, enclosure, "2tb", "512gb", "500gb", "256gb", "4tb", "kit"]
+
+scoring:
+  suspect_below_median: 0.55   # preço < 55% da mediana do grupo => provável golpe, descarta
+  top_n: 5
+
+history:
+  db_path: data/history.sqlite
+  window_days: 30
+
+sources:
+  mercadolivre:
+    enabled: true
+    # A busca do ML costuma exigir token: exporte ML_CLIENT_ID e ML_CLIENT_SECRET.
+    limit: 50
+  rss:
+    enabled: false
+    # Feeds de comunidades de promoção. Descubra a URL com:
+    #   python -m agent.run --discover https://<site-da-comunidade>
+    # e teste com:  python -m agent.run --check-feeds
+    # Depois coloque enabled: true. Exemplo de formato (URL fictícia):
+    #   - {name: "Comunidade X", url: "https://exemplo.com.br/promocoes/hardware.rss"}
+    feeds: []
+
+whatsapp:
+  provider: callmebot          # callmebot (grátis, uso pessoal) | twilio
+  # Segredos só em variáveis de ambiente: WHATSAPP_PHONE, CALLMEBOT_APIKEY,
+  # ou TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_WHATSAPP_FROM
