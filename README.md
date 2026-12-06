@@ -3,6 +3,7 @@
 > Um agente que procura as melhores ofertas de peças de computador, **só entre as que cabem no seu PC**, e avisa você no WhatsApp.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Licença](https://img.shields.io/badge/licença-MIT-green)
 ![Status](https://img.shields.io/badge/status-protótipo-yellow)
 ![Entrega](https://img.shields.io/badge/entrega-WhatsApp-25D366?logo=whatsapp&logoColor=white)
 
@@ -127,4 +128,4 @@ Este é um **protótipo**. Filtros, ranking, perfil e leitura de feeds estão co
 
 ## 📄 Licença
 
-Ainda não definida. Enquanto não houver um arquivo `LICENSE`, todos os direitos ficam com o autor.
+[MIT](LICENSE): você pode usar, copiar, modificar e distribuir, mantendo o aviso de copyright.
