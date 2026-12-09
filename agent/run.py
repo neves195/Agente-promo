@@ -7,6 +7,8 @@
 """
 import argparse
 import json
+import os
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -15,7 +17,7 @@ import yaml
 from . import alerts, filters, notify, profile as profile_mod
 from .history import History
 from .scoring import rank
-from .sources import mercadolivre, rss
+from .sources import mercadolivre, rss, shopee
 
 
 def category_of(cfg: dict):
@@ -26,7 +28,16 @@ def category_of(cfg: dict):
     return inner
 
 
+def _safe(name: str, gen):
+    """Uma fonte que falha (ex.: 403 do Mercado Livre sem credenciais) não pode derrubar as outras."""
+    try:
+        yield from gen
+    except Exception as e:                                   # fonte externa: qualquer falha vira aviso
+        print(f"[aviso] fonte {name} falhou: {e}", file=sys.stderr)
+
+
 def collect(cfg: dict, fixtures: str | None):
+    shopee_opts = cfg["sources"].get("shopee", {})
     if fixtures:
         for cat in ("gpu", "ssd"):
             payload = json.loads((Path(fixtures) / f"ml_{cat}.json").read_text())
@@ -34,13 +45,23 @@ def collect(cfg: dict, fixtures: str | None):
         feed = Path(fixtures) / "feed.xml"
         if feed.exists():
             yield from rss.parse(feed.read_text(), category_of(cfg), "Feed (exemplo)")
+        sf = Path(fixtures) / "shopee_feed.csv"
+        if sf.exists():
+            with open(sf, encoding="utf-8", newline="") as fh:
+                yield from shopee.parse(fh, category_of(cfg), shopee_opts)
         return
     src = cfg["sources"]
     if src["mercadolivre"]["enabled"]:
         for cat in ("gpu", "ssd"):
-            yield from mercadolivre.fetch(cfg[cat]["queries"], cat, src["mercadolivre"]["limit"])
+            yield from _safe("Mercado Livre", mercadolivre.fetch(cfg[cat]["queries"], cat, src["mercadolivre"]["limit"]))
     if src["rss"]["enabled"] and src["rss"]["feeds"]:
-        yield from rss.fetch(src["rss"]["feeds"], category_of(cfg))
+        yield from _safe("RSS", rss.fetch(src["rss"]["feeds"], category_of(cfg)))
+    if shopee_opts.get("enabled"):
+        url = os.getenv("SHOPEE_FEED_URL")
+        if url:
+            yield from _safe("Shopee", shopee.fetch(url, category_of(cfg), shopee_opts))
+        else:
+            print("[aviso] Shopee ligada, mas a variável SHOPEE_FEED_URL não está definida; pulando", file=sys.stderr)
 
 
 def main(argv=None):

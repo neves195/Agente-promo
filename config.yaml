@@ -44,6 +44,13 @@ sources:
     enabled: true
     # A busca do ML costuma exigir token: exporte ML_CLIENT_ID e ML_CLIENT_SECRET.
     limit: 50
+  shopee:
+    enabled: true
+    # Feed "Shopee Oficial BR" do painel de afiliados (Criativo > Feed de produto).
+    # O link vai SÓ na variável de ambiente SHOPEE_FEED_URL (Secret do GitHub), nunca aqui.
+    official: true             # o feed é de lojas oficiais
+    min_shop_rating: 4.5       # descarta lojas com nota menor
+    use_affiliate_links: false # false = link normal do produto (sem comissão de afiliado)
   rss:
     enabled: false
     # Feeds de comunidades de promoção. Descubra a URL com:

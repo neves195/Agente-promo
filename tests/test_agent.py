@@ -96,3 +96,30 @@ def test_ml_international_flag():
     from agent.sources import mercadolivre
     payload = {"results": [{"title": "Tarjeta De Video RTX 5050", "price": 2479.0, "permalink": "x", "condition": "new"}]}
     assert next(mercadolivre.parse(payload, "gpu")).international is True
+
+
+def test_shopee_feed_parsing():
+    from agent.run import category_of
+    from agent.sources import shopee
+    opts = {**RULES["sources"]["shopee"]}
+    with open(ROOT / "tests/fixtures/shopee_feed.csv", encoding="utf-8", newline="") as fh:
+        offers = {o.url.rsplit("/", 1)[-1]: o for o in shopee.parse(fh, category_of(CFG), opts)}
+    assert set(offers) == {"111", "112", "116"}          # fora: marca-texto, usada e loja nota 3.9
+    assert offers["111"].price == 2199.0 and offers["111"].category == "gpu" and not offers["111"].international
+    assert offers["112"].international is True            # cb_option "Cross border"
+    assert offers["116"].category == "ssd" and offers["116"].official_store
+    assert offers["111"].url.startswith("https://shopee.com.br/product/")   # link normal, sem afiliado
+    with open(ROOT / "tests/fixtures/shopee_feed.csv", encoding="utf-8", newline="") as fh:
+        aff = list(shopee.parse(fh, category_of(CFG), {**opts, "use_affiliate_links": True}))
+    assert all(o.url.startswith("https://s.shopee.com.br/") for o in aff)
+
+
+def test_failing_source_does_not_break_run(monkeypatch, capsys):
+    from agent import run
+    def boom(*a, **k):                      # como a busca real: o erro surge ao iterar
+        raise RuntimeError("403")
+        yield
+    monkeypatch.setattr(run.mercadolivre, "fetch", boom)
+    cfg = {**CFG, "sources": {**CFG["sources"], "shopee": {"enabled": False}, "rss": {"enabled": False, "feeds": []}}}
+    assert list(run.collect(cfg, None)) == []
+    assert "fonte Mercado Livre falhou" in capsys.readouterr().err

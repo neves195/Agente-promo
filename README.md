@@ -87,6 +87,20 @@ python -m agent.run --check-feeds                             # testa os feeds d
 
 Cole as URLs em `sources.rss.feeds` e ligue `enabled: true`.
 
+### Shopee (feed de afiliados)
+No painel de afiliados da Shopee: **Criativo → Feed de produto → "Shopee Oficial BR" → Ver Link**. Esse link identifica a sua conta,
+então ele fica **só** na variável de ambiente `SHOPEE_FEED_URL` (no GitHub: *Settings → Secrets and variables → Actions*), nunca em arquivos.
+
+```powershell
+$env:SHOPEE_FEED_URL="cole_o_link_aqui"
+python -m agent.run --dry-run
+```
+
+O feed é um CSV de ~190 MB atualizado todo dia. O agente lê em streaming e filtra por título (GPU/SSD), produto novo e nota da loja
+(`min_shop_rating` em `config.yaml`). Anúncios de fora do país (`cb_option`) são marcados como internacionais.
+Por padrão os links são os normais do produto; `use_affiliate_links: true` troca pelos links curtos de afiliado.
+Se uma fonte falhar (ex.: 403), o agente avisa no stderr e continua com as outras.
+
 ### Alertas de preço-alvo
 Em `profile.yaml`, seção `alerts.targets`, defina o preço (R$) que você considera uma boa compra por modelo:
 
