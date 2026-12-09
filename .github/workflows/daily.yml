@@ -25,6 +25,8 @@ jobs:
       - run: python -m pytest -q
       - run: python -m agent.run
         env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
           ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}

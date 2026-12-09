@@ -130,3 +130,47 @@ def test_phone_normalization():
     assert normalize_phone("(11) 99999-9999") == "+5511999999999"
     assert normalize_phone("5511999999999") == "+5511999999999"
     assert normalize_phone("+55 11 99999-9999") == "+5511999999999"
+
+
+class _Resp:
+    def __init__(self, ok=True, status=200, body=None):
+        self.ok, self.status_code, self._body = ok, status, body or {}
+
+    def json(self):
+        return self._body
+
+
+def test_telegram_send_chunks_plain_text_and_no_token_leak(monkeypatch):
+    from agent import notify
+    calls = []
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:SEGREDO")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
+    monkeypatch.setattr(notify.requests, "post", lambda url, **kw: calls.append((url, kw["data"])) or _Resp())
+    big = "🎮 *Título*\n\n" + "\n\n".join(f"{i}. item " + "x" * 400 for i in range(20))
+    notify.send_telegram(big)
+    assert len(calls) > 1 and all(len(d["text"]) <= notify.TELEGRAM_LIMIT for _, d in calls)
+    assert all("*" not in d["text"] and d["chat_id"] == "42" for _, d in calls)
+    # erro da API: a mensagem não pode conter o token
+    monkeypatch.setattr(notify.requests, "post",
+                        lambda url, **kw: _Resp(False, 401, {"description": "Unauthorized"}))
+    import pytest
+    with pytest.raises(RuntimeError) as e:
+        notify.send_telegram("oi")
+    assert "SEGREDO" not in str(e.value) and "401" in str(e.value)
+
+
+def test_find_chat_id_and_dispatch(monkeypatch):
+    from agent import notify
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
+    body = {"result": [{"message": {"chat": {"id": 777, "first_name": "Ana"}}}, {"edited_message": {}}]}
+    monkeypatch.setattr(notify.requests, "post", lambda url, **kw: _Resp(body=body))
+    assert notify.telegram_find_chats() == {777: "Ana"}
+    sent = []
+    monkeypatch.setattr(notify, "send_telegram", lambda t: sent.append(("tg", t)))
+    monkeypatch.setattr(notify, "send_whatsapp", lambda t, p: sent.append(("wa", p)))
+    notify.send("a", {"delivery": {"channel": "telegram"}})
+    notify.send("b", {"delivery": {"channel": "whatsapp"}, "whatsapp": {"provider": "callmebot"}})
+    assert sent == [("tg", "a"), ("wa", "callmebot")]
+    import pytest
+    with pytest.raises(ValueError):
+        notify.send("c", {"delivery": {"channel": "sms"}})

@@ -4,7 +4,8 @@
   python -m agent.run                           # busca e envia no WhatsApp
   python -m agent.run --discover https://site-de-promocoes.com.br   # lista feeds RSS da página
   python -m agent.run --check-feeds             # testa os feeds do config.yaml
-  python -m agent.run --test-whatsapp           # manda uma mensagem de teste no WhatsApp
+  python -m agent.run --test-send               # manda uma mensagem de teste pelo canal do profile.yaml
+  python -m agent.run --telegram-chat           # descobre o seu TELEGRAM_CHAT_ID
 """
 import argparse
 import json
@@ -73,12 +74,21 @@ def main(argv=None):
     ap.add_argument("--fixtures")
     ap.add_argument("--discover", metavar="URL")
     ap.add_argument("--check-feeds", action="store_true")
-    ap.add_argument("--test-whatsapp", action="store_true")
+    ap.add_argument("--test-send", "--test-whatsapp", dest="test_send", action="store_true")
+    ap.add_argument("--telegram-chat", action="store_true")
     args = ap.parse_args(argv)
-    if args.test_whatsapp:
-        provider = yaml.safe_load(Path(args.config).read_text())["whatsapp"]["provider"]
-        notify.send_whatsapp("✅ PC Deal Agent: o WhatsApp está funcionando!", provider)
-        print("Mensagem de teste enviada. Confira o seu WhatsApp.")
+    if args.telegram_chat:
+        chats = notify.telegram_find_chats()
+        if not chats:
+            print("Nenhum chat encontrado. Abra o seu bot no Telegram, toque em Iniciar (ou mande 'oi') e rode de novo.")
+        for chat_id, name in chats.items():
+            print(f"TELEGRAM_CHAT_ID = {chat_id}   ({name})")
+        return
+    if args.test_send:
+        cfg = profile_mod.build(yaml.safe_load(Path(args.config).read_text()),
+                                yaml.safe_load(Path(args.profile).read_text()))
+        notify.send("✅ PC Deal Agent: o envio de mensagens está funcionando!", cfg)
+        print("Mensagem de teste enviada. Confira o seu celular.")
         return
     if args.discover:
         print("\n".join(rss.discover(args.discover)) or "Nenhum feed anunciado nessa página.")
@@ -114,10 +124,10 @@ def main(argv=None):
         print("\n" + alert_msg)
     if not (args.dry_run or args.fixtures):
         if alert_msg:                       # o alerta vai primeiro, separado do resumo do dia
-            notify.send_whatsapp(alert_msg, cfg["whatsapp"]["provider"])
+            notify.send(alert_msg, cfg)
             hist.mark_alerted(hits, today)
-        notify.send_whatsapp(msg, cfg["whatsapp"]["provider"])
-        print("\n[enviado no WhatsApp]")
+        notify.send(msg, cfg)
+        print("\n[enviado]")
 
 
 if __name__ == "__main__":

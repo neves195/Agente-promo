@@ -38,13 +38,26 @@ def format_alert(hits: list[Offer], targets: dict[str, float]) -> str:
     return "\n".join(lines)
 
 
-def _chunks(text: str):
-    buf = ""
+def _chunks(text: str, limit: int = MAX_LEN):
+    """Divide em mensagens de até `limit` caracteres, preferindo cortar entre blocos e linhas."""
+    pieces = []
     for block in text.split("\n\n"):
-        if len(buf) + len(block) + 2 > MAX_LEN and buf:
+        if len(block) <= limit:
+            pieces.append(block)
+        else:                                   # bloco gigante: corta por linha
+            buf = ""
+            for line in block.split("\n"):
+                if buf and len(buf) + len(line) + 1 > limit:
+                    pieces.append(buf)
+                    buf = ""
+                buf += ("\n" if buf else "") + line[:limit]
+            pieces.append(buf)
+    buf = ""
+    for piece in pieces:
+        if buf and len(buf) + len(piece) + 2 > limit:
             yield buf
             buf = ""
-        buf += ("\n\n" if buf else "") + block
+        buf += ("\n\n" if buf else "") + piece
     if buf:
         yield buf
 
@@ -72,3 +85,47 @@ def send_whatsapp(text: str, provider: str) -> None:
         else:
             raise ValueError(f"provider desconhecido: {provider}")
         r.raise_for_status()
+
+
+TELEGRAM_LIMIT = 3800          # o limite do Telegram é 4096 por mensagem
+
+
+def _telegram_api(token: str, method: str, **fields) -> dict:
+    r = requests.post(f"https://api.telegram.org/bot{token}/{method}", data=fields, timeout=30)
+    if not r.ok:
+        # não propaga o HTTPError: a URL dele contém o token do bot
+        try:
+            detail = r.json().get("description", "")
+        except ValueError:
+            detail = ""
+        raise RuntimeError(f"Telegram respondeu {r.status_code}: {detail}")
+    return r.json()
+
+
+def send_telegram(text: str) -> None:
+    token, chat_id = os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"]
+    plain = text.replace("*", "")            # o texto usa *negrito* do WhatsApp; no Telegram vai como texto simples
+    for part in _chunks(plain, TELEGRAM_LIMIT):
+        _telegram_api(token, "sendMessage", chat_id=chat_id, text=part, disable_web_page_preview="true")
+
+
+def telegram_find_chats() -> dict[int, str]:
+    """Lista os chats que já escreveram para o bot (para descobrir o seu TELEGRAM_CHAT_ID)."""
+    data = _telegram_api(os.environ["TELEGRAM_BOT_TOKEN"], "getUpdates")
+    found = {}
+    for update in data.get("result", []):
+        chat = (update.get("message") or update.get("channel_post") or {}).get("chat") or {}
+        if "id" in chat:
+            found[chat["id"]] = chat.get("first_name") or chat.get("title") or chat.get("username") or ""
+    return found
+
+
+def send(text: str, cfg: dict) -> None:
+    """Envia pelo canal escolhido em profile.yaml (delivery.channel)."""
+    channel = (cfg.get("delivery") or {}).get("channel", "whatsapp")
+    if channel == "telegram":
+        send_telegram(text)
+    elif channel == "whatsapp":
+        send_whatsapp(text, cfg["whatsapp"]["provider"])
+    else:
+        raise ValueError(f"canal de entrega desconhecido: {channel!r} (use telegram ou whatsapp)")

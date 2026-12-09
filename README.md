@@ -28,7 +28,7 @@ de 1TB (até R$ 1.000) num PC com Ryzen 5 5600, fonte de 500W e gabinete compact
 | **Ranking de custo-benefício** | GPU: desempenho por real. SSD: preço por TB. Frete grátis e loja oficial dão bônus. |
 | **Histórico de preços** | Guarda o menor preço por modelo por dia e premia quem está abaixo da mediana dos últimos 30 dias (desconto de verdade, não "de/por" inflado). |
 | **Várias fontes** | API do Mercado Livre + feeds RSS/Atom de comunidades de promoção. |
-| **Entrega** | WhatsApp (CallMeBot ou Twilio), com agendamento diário via GitHub Actions. |
+| **Entrega** | Telegram (padrão) ou WhatsApp (CallMeBot ou Twilio), com agendamento diário via GitHub Actions. |
 
 ### Exemplo de mensagem
 
@@ -87,10 +87,19 @@ python -m agent.run --check-feeds                             # testa os feeds d
 
 Cole as URLs em `sources.rss.feeds` e ligue `enabled: true`.
 
+### Telegram (canal padrão)
+1. No Telegram, abra o **@BotFather**, mande `/newbot`, escolha um nome e um usuário terminado em `bot`. Ele devolve o **token** (guarde em segredo).
+2. Abra o seu bot (link `t.me/seu_bot`), toque em **Iniciar** e mande um "oi".
+3. No terminal: `TELEGRAM_BOT_TOKEN` na variável de ambiente e `python -m agent.run --telegram-chat` mostra o seu `TELEGRAM_CHAT_ID`.
+4. Defina também `TELEGRAM_CHAT_ID` e rode `python -m agent.run --test-send`.
+5. No GitHub, cadastre `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` como Secrets.
+
+O canal é escolhido em `profile.yaml` (`delivery.channel: telegram` ou `whatsapp`). Erros do Telegram nunca mostram o token.
+
 ### WhatsApp (CallMeBot)
 1. Salve o número do bot nos contatos e mande a ele **exatamente** `I allow callmebot to send me messages` (confira o número atual em callmebot.com).
 2. Ele responde com a sua chave (*apikey*). Se não chegar em ~2 minutos, tente de novo depois de 24h.
-3. Teste: `WHATSAPP_PHONE` (com DDD, ex.: `11999999999`) e `CALLMEBOT_APIKEY` nas variáveis de ambiente, depois `python -m agent.run --test-whatsapp`.
+3. Teste: `WHATSAPP_PHONE` (com DDD, ex.: `11999999999`) e `CALLMEBOT_APIKEY` nas variáveis de ambiente, depois `python -m agent.run --test-send` (com `delivery.channel: whatsapp`).
 4. Para o agendamento diário, cadastre os dois como Secrets do GitHub.
 O CallMeBot gratuito é só para uso pessoal.
 

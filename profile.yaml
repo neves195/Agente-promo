@@ -27,4 +27,4 @@ alerts:
     "rtx 5050": 1900     # valor de partida: ajuste ao que você considera uma boa compra
 
 delivery:
-  channel: whatsapp                  # o número/chave ficam em variáveis de ambiente
+  channel: telegram                  # telegram | whatsapp. Tokens/números ficam em variáveis de ambiente
