@@ -1,11 +1,11 @@
 # 🖥️ PC Deal Agent
 
-> Um agente que procura as melhores ofertas de peças de computador, **só entre as que cabem no seu PC**, e avisa você no WhatsApp.
+> Um agente que procura as melhores ofertas de peças de computador, **só entre as que cabem no seu PC**, e avisa você no Telegram ou no WhatsApp.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Licença](https://img.shields.io/badge/licença-MIT-green)
 ![Status](https://img.shields.io/badge/status-protótipo-yellow)
-![Entrega](https://img.shields.io/badge/entrega-WhatsApp-25D366?logo=whatsapp&logoColor=white)
+![Entrega](https://img.shields.io/badge/entrega-Telegram%20%7C%20WhatsApp-26A5E4?logo=telegram&logoColor=white)
 
 ## 💡 A ideia
 
@@ -14,7 +14,7 @@ funciona com a sua fonte ou cabe no seu gabinete. O **PC Deal Agent** resolve is
 
 1. **Você descreve o seu PC** e o que quer comprar (`profile.yaml`).
 2. **O agente busca ofertas** no Mercado Livre e em feeds de comunidades de promoção.
-3. **Ele filtra, ranqueia e manda o top 5** por WhatsApp, todo dia de manhã.
+3. **Ele filtra, ranqueia e manda o top 5** no Telegram ou no WhatsApp, todo dia de manhã.
 
 O caso de uso que originou o projeto: trocar a placa de vídeo (até R$ 2.500) e adicionar um SSD NVMe
 de 1TB (até R$ 1.000) num PC com Ryzen 5 5600, fonte de 500W e gabinete compacto.
@@ -60,7 +60,7 @@ Com acesso à internet:
 
 ```bash
 python -m agent.run --dry-run   # busca de verdade e só imprime
-python -m agent.run             # busca e envia no WhatsApp
+python -m agent.run             # busca e envia (canal definido em profile.yaml)
 ```
 
 ## ⚙️ Configuração
@@ -75,6 +75,8 @@ Segredos ficam **só em variáveis de ambiente** (ou nos *Secrets* do GitHub), n
 | Variável | Uso |
 |---|---|
 | `ML_CLIENT_ID`, `ML_CLIENT_SECRET` | App do Mercado Livre (a busca costuma exigir token) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Entrega pelo Telegram (grátis) |
+| `SHOPEE_FEED_URL` | Link do feed de produtos da Shopee (identifica a sua conta de afiliado) |
 | `WHATSAPP_PHONE`, `CALLMEBOT_APIKEY` | WhatsApp via CallMeBot (grátis, uso pessoal) |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM` | Alternativa mais estável (`provider: twilio`) |
 
@@ -145,7 +147,7 @@ agent/
   filters.py     compatibilidade e anti-golpe
   scoring.py     ranking de custo-benefício
   history.py     histórico de preços (SQLite)
-  notify.py      mensagem e envio no WhatsApp
+  notify.py      mensagem e envio (Telegram / WhatsApp)
   run.py         ponto de entrada (CLI)
   sources/       mercadolivre.py, rss.py
 tests/           testes e dados de exemplo
