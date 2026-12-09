@@ -14,6 +14,7 @@ wants:
   gpu:
     max_price: 2500
     min_price: 600                   # abaixo disso quase sempre é golpe/anúncio errado
+    min_vram_gb: 8                   # descarta placas com menos VRAM (6GB já limita jogos novos)
   ssd:
     capacity: "1tb"
     max_price: 1000

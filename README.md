@@ -119,6 +119,15 @@ O feed é um CSV de ~190 MB atualizado todo dia. O agente lê em streaming e fil
 Por padrão os links são os normais do produto; `use_affiliate_links: true` troca pelos links curtos de afiliado.
 Se uma fonte falhar (ex.: 403), o agente avisa no stderr e continua com as outras.
 
+#### Por que um produto foi recusado?
+```powershell
+python -m agent.run --diagnose-shopee
+```
+Baixa o feed e mostra, para placas de vídeo e SSD, quantos produtos foram aprovados e **o motivo de cada recusa** (marca fora da lista,
+VRAM abaixo do mínimo, preço fora da faixa, loja com nota baixa...), com exemplos. Útil para ajustar os filtros em vez de adivinhar.
+
+`min_vram_gb` (em `profile.yaml`) descarta placas com pouca memória de vídeo; o padrão é 8.
+
 ### Alertas de preço-alvo
 Em `profile.yaml`, seção `alerts.targets`, defina o preço (R$) que você considera uma boa compra por modelo:
 

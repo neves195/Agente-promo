@@ -6,6 +6,7 @@
   python -m agent.run --check-feeds             # testa os feeds do config.yaml
   python -m agent.run --test-send               # manda uma mensagem de teste pelo canal do profile.yaml
   python -m agent.run --telegram-chat           # descobre o seu TELEGRAM_CHAT_ID
+  python -m agent.run --diagnose-shopee         # explica por que os produtos do feed foram aprovados/recusados
 """
 import argparse
 import json
@@ -76,6 +77,7 @@ def main(argv=None):
     ap.add_argument("--check-feeds", action="store_true")
     ap.add_argument("--test-send", "--test-whatsapp", dest="test_send", action="store_true")
     ap.add_argument("--telegram-chat", action="store_true")
+    ap.add_argument("--diagnose-shopee", action="store_true")
     args = ap.parse_args(argv)
     if args.telegram_chat:
         chats = notify.telegram_find_chats()
@@ -89,6 +91,22 @@ def main(argv=None):
                                 yaml.safe_load(Path(args.profile).read_text()))
         notify.send("✅ PC Deal Agent: o envio de mensagens está funcionando!", cfg)
         print("Mensagem de teste enviada. Confira o seu celular.")
+        return
+    if args.diagnose_shopee:
+        url = os.getenv("SHOPEE_FEED_URL") or sys.exit("Falta a variável SHOPEE_FEED_URL (veja o README).")
+        cfg = profile_mod.build(yaml.safe_load(Path(args.config).read_text()),
+                                yaml.safe_load(Path(args.profile).read_text()))
+        with shopee.download(url) as path, open(path, encoding="utf-8-sig", newline="") as fh:
+            total, stats, samples = shopee.diagnose(fh, cfg["gpu"], cfg["ssd"], cfg["sources"].get("shopee"))
+        print(f"\nProdutos no feed: {total:,}".replace(",", "."))
+        for kind, label in (("gpu", "PLACAS DE VÍDEO"), ("ssd", "SSD")):
+            rows = sorted(((n, r) for (k, r), n in stats.items() if k == kind),
+                          key=lambda x: (x[1] != "APROVADO", -x[0]))
+            print(f"\n== {label}: {sum(n for n, _ in rows)} produtos parecidos ==")
+            for n, reason in rows:
+                print(f"{n:5d}  {reason}")
+                for ex in samples[(kind, reason)]:
+                    print(f"         {ex}")
         return
     if args.discover:
         print("\n".join(rss.discover(args.discover)) or "Nenhum feed anunciado nessa página.")

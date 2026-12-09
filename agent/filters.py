@@ -17,33 +17,69 @@ def _has_word(text: str, word: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(norm(word))}(?![a-z0-9])", text) is not None
 
 
-def match_gpu(title: str, cfg: dict) -> tuple[str, float] | None:
-    t = norm(title)
-    if any(_has_word(t, w) for w in cfg["exclude_words"]):
-        return None
+VRAM_SIZES = {2, 3, 4, 6, 8, 10, 12, 16, 20, 24}
+
+
+def vram_gb(t: str) -> int | None:
+    """Primeira quantidade de VRAM plausível citada no título normalizado (ex.: '8gb'), ou None."""
+    for m in re.finditer(r"(?<![0-9])(\d{1,2}) ?gb\b", t):
+        if int(m.group(1)) in VRAM_SIZES:
+            return int(m.group(1))
+    return None
+
+
+def _find_model(t: str, models) -> str | None:
     # tenta do modelo mais específico (mais longo) para o menos específico
-    for model in sorted(cfg["allowed"], key=len, reverse=True):
+    for model in sorted(models, key=len, reverse=True):
         suffix = "" if re.search(r"\b(ti|xt|super)$", model) else r"(?!\s*(ti|xt|super)\b)"
         if re.search(rf"(?<![a-z0-9]){re.escape(model)}{suffix}(?![a-z0-9])", t):
-            return model, float(cfg["allowed"][model])
+            return model
     return None
+
+
+def explain_gpu(title: str, cfg: dict):
+    """Devolve ((modelo, desempenho), None) se serve, ou (None, motivo da recusa)."""
+    t = norm(title)
+    for w in cfg["exclude_words"]:
+        if _has_word(t, w):
+            return None, f"palavra excluída: {w}"
+    model = _find_model(t, cfg["allowed"])
+    if model is None:
+        too_big = _find_model(t, cfg.get("catalog") or {})
+        if too_big:
+            return None, f"{too_big.upper()} consome mais do que a fonte aguenta"
+        return None, "modelo fora do catálogo"
+    min_vram, vram = cfg.get("min_vram_gb"), vram_gb(t)
+    if min_vram and vram is not None and vram < min_vram:
+        return None, f"VRAM de {vram}GB (mínimo {min_vram}GB)"
+    return (model, float(cfg["allowed"][model])), None
+
+
+def match_gpu(title: str, cfg: dict) -> tuple[str, float] | None:
+    return explain_gpu(title, cfg)[0]
+
+
+def explain_ssd(title: str, cfg: dict):
+    """Devolve (chave "ssd:marca", None) se serve, ou (None, motivo da recusa)."""
+    t = norm(title)
+    for w in cfg["exclude_words"]:
+        if _has_word(t, w):
+            return None, f"palavra excluída: {w}"
+    cap = cfg["capacity"].lower()
+    if not (re.search(rf"(?<![0-9]){re.escape(cap)}\b", t) or re.search(r"(?<![0-9])1000 ?gb", t)):
+        return None, f"não é de {cfg['capacity'].upper()}"
+    if cfg.get("nvme_only") and not ("nvme" in t or "m 2" in t or "m.2" in t):
+        return None, "não é NVMe/M.2"
+    if cfg.get("nvme_only") and re.search(r"\bsata\b", t) and "nvme" not in t:
+        return None, "é SATA"
+    for brand in cfg["trusted_brands"]:
+        if _has_word(t, brand):
+            return f"ssd:{norm(brand)}", None
+    return None, "marca fora da lista de confiáveis"
 
 
 def match_ssd(title: str, cfg: dict) -> str | None:
-    t = norm(title)
-    if any(_has_word(t, w) for w in cfg["exclude_words"]):
-        return None
-    cap = cfg["capacity"].lower()
-    if not (re.search(rf"(?<![0-9]){re.escape(cap)}\b", t) or re.search(r"(?<![0-9])1000 ?gb", t)):
-        return None
-    if cfg.get("nvme_only") and not ("nvme" in t or "m 2" in t or "m.2" in t):
-        return None
-    if cfg.get("nvme_only") and re.search(r"\bsata\b", t) and "nvme" not in t:
-        return None
-    for brand in cfg["trusted_brands"]:
-        if _has_word(t, brand):
-            return f"ssd:{norm(brand)}"
-    return None
+    return explain_ssd(title, cfg)[0]
 
 
 def classify(offer: Offer, gpu_cfg: dict, ssd_cfg: dict) -> Offer | None:

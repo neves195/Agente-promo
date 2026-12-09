@@ -202,3 +202,24 @@ def test_shopee_fetch_downloads_with_progress(monkeypatch):
     offers = list(shopee.fetch("http://x", category_of(CFG), RULES["sources"]["shopee"], progress=msgs.append))
     assert len(offers) == 3
     assert any("download concluído" in m for m in msgs) and any("leitura concluída" in m for m in msgs)
+
+
+def test_vram_filter_and_explanations():
+    assert filters.match_gpu("Placa de Vídeo RTX 3050 6GB GDDR6", G) is None
+    assert filters.match_gpu("Placa de Vídeo RTX 3050 8GB GDDR6", G)[0] == "rtx 3050"
+    assert filters.match_gpu("Placa de Vídeo RTX 3050 6GD6, 6GB", G) is None
+    assert filters.explain_gpu("RTX 3050 6GB", G)[1].startswith("VRAM de 6GB")
+    assert filters.explain_gpu("RTX 4070 12GB", G)[1] == "RTX 4070 consome mais do que a fonte aguenta"
+    assert filters.explain_gpu("Mouse gamer", G)[1] == "modelo fora do catálogo"
+    assert filters.explain_ssd("SSD Genérico 1TB NVMe", S)[1] == "marca fora da lista de confiáveis"
+    assert filters.explain_ssd("SSD Kingston 512GB NVMe", S)[1].startswith("não é de 1TB") or "excluída" in filters.explain_ssd("SSD Kingston 512GB NVMe", S)[1]
+
+
+def test_shopee_diagnose_counts_reasons():
+    from agent.sources import shopee
+    with open(ROOT / "tests/fixtures/shopee_feed.csv", encoding="utf-8", newline="") as fh:
+        total, stats, samples = shopee.diagnose(fh, G, S, RULES["sources"]["shopee"])
+    assert total == 6
+    assert stats[("gpu", "APROVADO")] == 2 and stats[("ssd", "APROVADO")] == 1
+    assert stats[("ssd", "loja com nota abaixo de 4.5")] == 1
+    assert any("excluída" in r for (k, r) in stats if k == "gpu")          # a placa usada

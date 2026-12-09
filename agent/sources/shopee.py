@@ -6,10 +6,13 @@ SHOPEE_FEED_URL (ou no Secret do GitHub), nunca em arquivos do projeto.
 import csv
 import sys
 import tempfile
+from collections import Counter, defaultdict
+from contextlib import contextmanager
 from pathlib import Path
 
 import requests
 
+from .. import filters
 from ..models import Offer
 
 csv.field_size_limit(50_000_000)          # as descrições dos produtos são longas
@@ -66,8 +69,9 @@ def parse(fh, category_of, opts: dict | None = None, progress=None):
         )
 
 
-def fetch(url: str, category_of, opts: dict | None = None, progress=_say):
-    """Baixa o feed (≈190 MB) para um arquivo temporário, mostrando o progresso, e depois lê em streaming."""
+@contextmanager
+def download(url: str, progress=_say):
+    """Baixa o feed (≈190 MB) para um arquivo temporário, mostrando o progresso. Devolve o caminho."""
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "feed.csv"
         with requests.get(url, stream=True, timeout=(20, 180), headers=HEADERS) as r:
@@ -84,6 +88,52 @@ def fetch(url: str, category_of, opts: dict | None = None, progress=_say):
                         last = done
                         progress(f"[shopee] baixados {done >> 20} MB" + (f" de {total >> 20} MB" if total else ""))
         progress(f"[shopee] download concluído ({done >> 20} MB). Lendo os produtos...")
-        with open(path, encoding="utf-8-sig", newline="") as fh:
-            yield from parse(fh, category_of, opts, progress)
-        progress("[shopee] leitura concluída.")
+        yield path
+
+
+def fetch(url: str, category_of, opts: dict | None = None, progress=_say):
+    with download(url, progress) as path, open(path, encoding="utf-8-sig", newline="") as fh:
+        yield from parse(fh, category_of, opts, progress)
+    progress("[shopee] leitura concluída.")
+
+
+GPU_HINTS = ("placa de v", "geforce", "radeon", "rtx", " rx ", "gtx")
+SSD_HINTS = ("ssd", "nvme", "m 2")
+
+
+def diagnose(fh, gpu_cfg: dict, ssd_cfg: dict, opts: dict | None = None):
+    """Mostra POR QUE os produtos parecidos com GPU/SSD foram aprovados ou recusados.
+
+    Devolve (total de linhas, contagem por (tipo, motivo), exemplos por (tipo, motivo)).
+    """
+    opts = opts or {}
+    min_rating = float(opts.get("min_shop_rating", 0))
+    stats, samples, total = Counter(), defaultdict(list), 0
+    for row in csv.DictReader(fh):
+        total += 1
+        title = row.get("title") or ""
+        t = f" {filters.norm(title)} "
+        kind = "gpu" if any(h in t for h in GPU_HINTS) else "ssd" if any(h in t for h in SSD_HINTS) else None
+        if not kind:
+            continue
+        cfg = gpu_cfg if kind == "gpu" else ssd_cfg
+        _, reason = (filters.explain_gpu if kind == "gpu" else filters.explain_ssd)(title, cfg)
+        price = _num(row.get("sale_price")) or _num(row.get("price"))
+        rating = _num(row.get("shop_rating"))
+        if not reason:
+            if (row.get("condition") or "new").strip().lower() not in NEW:
+                reason = "produto usado"
+            elif rating is not None and rating < min_rating:
+                reason = f"loja com nota abaixo de {min_rating}"
+            elif not price:
+                reason = "sem preço"
+            elif not (cfg["min_price"] <= price <= cfg["max_price"]):
+                reason = f"preço fora da faixa (R$ {cfg['min_price']:.0f} a {cfg['max_price']:.0f})"
+            else:
+                reason = "APROVADO"
+        key = (kind, reason)
+        stats[key] += 1
+        if len(samples[key]) < 3:
+            samples[key].append(f"R$ {price or 0:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+                                + f" – {title.strip()[:80]}")
+    return total, stats, samples
