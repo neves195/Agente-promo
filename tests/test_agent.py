@@ -123,3 +123,10 @@ def test_failing_source_does_not_break_run(monkeypatch, capsys):
     cfg = {**CFG, "sources": {**CFG["sources"], "shopee": {"enabled": False}, "rss": {"enabled": False, "feeds": []}}}
     assert list(run.collect(cfg, None)) == []
     assert "fonte Mercado Livre falhou" in capsys.readouterr().err
+
+
+def test_phone_normalization():
+    from agent.notify import normalize_phone
+    assert normalize_phone("(11) 99999-9999") == "+5511999999999"
+    assert normalize_phone("5511999999999") == "+5511999999999"
+    assert normalize_phone("+55 11 99999-9999") == "+5511999999999"

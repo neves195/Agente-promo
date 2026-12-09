@@ -49,8 +49,16 @@ def _chunks(text: str):
         yield buf
 
 
+def normalize_phone(raw: str) -> str:
+    """"(11) 99999-9999" ou "5511999999999" -> "+5511999999999" (Brasil por padrão)."""
+    digits = "".join(c for c in raw if c.isdigit())
+    if not digits.startswith("55") and len(digits) in (10, 11):
+        digits = "55" + digits
+    return "+" + digits
+
+
 def send_whatsapp(text: str, provider: str) -> None:
-    phone = os.environ["WHATSAPP_PHONE"]
+    phone = normalize_phone(os.environ["WHATSAPP_PHONE"])
     for part in _chunks(text):
         if provider == "callmebot":
             r = requests.get("https://api.callmebot.com/whatsapp.php", timeout=30,
@@ -60,7 +68,7 @@ def send_whatsapp(text: str, provider: str) -> None:
             r = requests.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json", timeout=30,
                               auth=(sid, os.environ["TWILIO_AUTH_TOKEN"]),
                               data={"From": f"whatsapp:{os.environ['TWILIO_WHATSAPP_FROM']}",
-                                    "To": f"whatsapp:+{phone.lstrip('+')}", "Body": part})
+                                    "To": f"whatsapp:{phone}", "Body": part})
         else:
             raise ValueError(f"provider desconhecido: {provider}")
         r.raise_for_status()

@@ -87,6 +87,13 @@ python -m agent.run --check-feeds                             # testa os feeds d
 
 Cole as URLs em `sources.rss.feeds` e ligue `enabled: true`.
 
+### WhatsApp (CallMeBot)
+1. Salve o número do bot nos contatos e mande a ele **exatamente** `I allow callmebot to send me messages` (confira o número atual em callmebot.com).
+2. Ele responde com a sua chave (*apikey*). Se não chegar em ~2 minutos, tente de novo depois de 24h.
+3. Teste: `WHATSAPP_PHONE` (com DDD, ex.: `11999999999`) e `CALLMEBOT_APIKEY` nas variáveis de ambiente, depois `python -m agent.run --test-whatsapp`.
+4. Para o agendamento diário, cadastre os dois como Secrets do GitHub.
+O CallMeBot gratuito é só para uso pessoal.
+
 ### Shopee (feed de afiliados)
 No painel de afiliados da Shopee: **Criativo → Feed de produto → "Shopee Oficial BR" → Ver Link**. Esse link identifica a sua conta,
 então ele fica **só** na variável de ambiente `SHOPEE_FEED_URL` (no GitHub: *Settings → Secrets and variables → Actions*), nunca em arquivos.

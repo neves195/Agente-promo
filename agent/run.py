@@ -4,6 +4,7 @@
   python -m agent.run                           # busca e envia no WhatsApp
   python -m agent.run --discover https://site-de-promocoes.com.br   # lista feeds RSS da página
   python -m agent.run --check-feeds             # testa os feeds do config.yaml
+  python -m agent.run --test-whatsapp           # manda uma mensagem de teste no WhatsApp
 """
 import argparse
 import json
@@ -72,7 +73,13 @@ def main(argv=None):
     ap.add_argument("--fixtures")
     ap.add_argument("--discover", metavar="URL")
     ap.add_argument("--check-feeds", action="store_true")
+    ap.add_argument("--test-whatsapp", action="store_true")
     args = ap.parse_args(argv)
+    if args.test_whatsapp:
+        provider = yaml.safe_load(Path(args.config).read_text())["whatsapp"]["provider"]
+        notify.send_whatsapp("✅ PC Deal Agent: o WhatsApp está funcionando!", provider)
+        print("Mensagem de teste enviada. Confira o seu WhatsApp.")
+        return
     if args.discover:
         print("\n".join(rss.discover(args.discover)) or "Nenhum feed anunciado nessa página.")
         return
