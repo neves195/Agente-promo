@@ -174,3 +174,12 @@ def test_find_chat_id_and_dispatch(monkeypatch):
     import pytest
     with pytest.raises(ValueError):
         notify.send("c", {"delivery": {"channel": "sms"}})
+
+
+def test_missing_env_var_gives_clear_message(monkeypatch):
+    import pytest
+    from agent import notify
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    with pytest.raises(SystemExit) as e:
+        notify.telegram_find_chats()
+    assert "TELEGRAM_BOT_TOKEN" in str(e.value)

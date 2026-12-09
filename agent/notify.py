@@ -62,6 +62,15 @@ def _chunks(text: str, limit: int = MAX_LEN):
         yield buf
 
 
+def _env(name: str) -> str:
+    """Lê uma variável de ambiente obrigatória, com uma mensagem clara se faltar."""
+    value = os.environ.get(name)
+    if not value:
+        raise SystemExit(f"Falta a variável de ambiente {name}. No PowerShell: $env:{name}=\"valor\" "
+                         "(vale só para a janela aberta; veja o README).")
+    return value
+
+
 def normalize_phone(raw: str) -> str:
     """"(11) 99999-9999" ou "5511999999999" -> "+5511999999999" (Brasil por padrão)."""
     digits = "".join(c for c in raw if c.isdigit())
@@ -71,16 +80,16 @@ def normalize_phone(raw: str) -> str:
 
 
 def send_whatsapp(text: str, provider: str) -> None:
-    phone = normalize_phone(os.environ["WHATSAPP_PHONE"])
+    phone = normalize_phone(_env("WHATSAPP_PHONE"))
     for part in _chunks(text):
         if provider == "callmebot":
             r = requests.get("https://api.callmebot.com/whatsapp.php", timeout=30,
-                             params={"phone": phone, "text": part, "apikey": os.environ["CALLMEBOT_APIKEY"]})
+                             params={"phone": phone, "text": part, "apikey": _env("CALLMEBOT_APIKEY")})
         elif provider == "twilio":
-            sid = os.environ["TWILIO_ACCOUNT_SID"]
+            sid = _env("TWILIO_ACCOUNT_SID")
             r = requests.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json", timeout=30,
-                              auth=(sid, os.environ["TWILIO_AUTH_TOKEN"]),
-                              data={"From": f"whatsapp:{os.environ['TWILIO_WHATSAPP_FROM']}",
+                              auth=(sid, _env("TWILIO_AUTH_TOKEN")),
+                              data={"From": f"whatsapp:{_env('TWILIO_WHATSAPP_FROM')}",
                                     "To": f"whatsapp:{phone}", "Body": part})
         else:
             raise ValueError(f"provider desconhecido: {provider}")
@@ -103,7 +112,7 @@ def _telegram_api(token: str, method: str, **fields) -> dict:
 
 
 def send_telegram(text: str) -> None:
-    token, chat_id = os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"]
+    token, chat_id = _env("TELEGRAM_BOT_TOKEN"), _env("TELEGRAM_CHAT_ID")
     plain = text.replace("*", "")            # o texto usa *negrito* do WhatsApp; no Telegram vai como texto simples
     for part in _chunks(plain, TELEGRAM_LIMIT):
         _telegram_api(token, "sendMessage", chat_id=chat_id, text=part, disable_web_page_preview="true")
@@ -111,7 +120,7 @@ def send_telegram(text: str) -> None:
 
 def telegram_find_chats() -> dict[int, str]:
     """Lista os chats que já escreveram para o bot (para descobrir o seu TELEGRAM_CHAT_ID)."""
-    data = _telegram_api(os.environ["TELEGRAM_BOT_TOKEN"], "getUpdates")
+    data = _telegram_api(_env("TELEGRAM_BOT_TOKEN"), "getUpdates")
     found = {}
     for update in data.get("result", []):
         chat = (update.get("message") or update.get("channel_post") or {}).get("chat") or {}
