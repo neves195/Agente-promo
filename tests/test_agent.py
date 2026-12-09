@@ -183,3 +183,22 @@ def test_missing_env_var_gives_clear_message(monkeypatch):
     with pytest.raises(SystemExit) as e:
         notify.telegram_find_chats()
     assert "TELEGRAM_BOT_TOKEN" in str(e.value)
+
+
+def test_shopee_fetch_downloads_with_progress(monkeypatch):
+    from agent.run import category_of
+    from agent.sources import shopee
+    data = (ROOT / "tests/fixtures/shopee_feed.csv").read_bytes()
+
+    class FakeResp:
+        headers = {"Content-Length": str(len(data))}
+        def raise_for_status(self): pass
+        def iter_content(self, n): yield data[:100]; yield data[100:]
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    monkeypatch.setattr(shopee.requests, "get", lambda *a, **k: FakeResp())
+    msgs = []
+    offers = list(shopee.fetch("http://x", category_of(CFG), RULES["sources"]["shopee"], progress=msgs.append))
+    assert len(offers) == 3
+    assert any("download concluído" in m for m in msgs) and any("leitura concluída" in m for m in msgs)

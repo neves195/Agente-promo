@@ -4,7 +4,9 @@ O link do feed contém o seu identificador de afiliado: fica só na variável de
 SHOPEE_FEED_URL (ou no Secret do GitHub), nunca em arquivos do projeto.
 """
 import csv
-import io
+import sys
+import tempfile
+from pathlib import Path
 
 import requests
 
@@ -27,13 +29,19 @@ def _num(value) -> float | None:
         return None
 
 
-def parse(fh, category_of, opts: dict | None = None):
+def _say(msg: str) -> None:
+    print(msg, file=sys.stderr, flush=True)
+
+
+def parse(fh, category_of, opts: dict | None = None, progress=None):
     """Itera Offers de um CSV do feed. Só mantém o que for GPU/SSD (por título), novo e de loja bem avaliada."""
     opts = opts or {}
     min_rating = float(opts.get("min_shop_rating", 0))
     official = bool(opts.get("official", False))
     use_affiliate = bool(opts.get("use_affiliate_links", False))
-    for row in csv.DictReader(fh):
+    for n, row in enumerate(csv.DictReader(fh), 1):
+        if progress and n % 200_000 == 0:
+            progress(f"[shopee] {n:,} produtos lidos...".replace(",", "."))
         title = row.get("title") or ""
         cat = category_of(title)
         if not cat:
@@ -58,9 +66,24 @@ def parse(fh, category_of, opts: dict | None = None):
         )
 
 
-def fetch(url: str, category_of, opts: dict | None = None):
-    """Baixa o feed em streaming (≈190 MB) sem carregar tudo na memória."""
-    with requests.get(url, stream=True, timeout=(20, 180), headers=HEADERS) as r:
-        r.raise_for_status()
-        r.raw.decode_content = True
-        yield from parse(io.TextIOWrapper(r.raw, encoding="utf-8-sig", newline=""), category_of, opts)
+def fetch(url: str, category_of, opts: dict | None = None, progress=_say):
+    """Baixa o feed (≈190 MB) para um arquivo temporário, mostrando o progresso, e depois lê em streaming."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "feed.csv"
+        with requests.get(url, stream=True, timeout=(20, 180), headers=HEADERS) as r:
+            r.raise_for_status()
+            compressed = bool(r.headers.get("Content-Encoding"))
+            total = 0 if compressed else int(r.headers.get("Content-Length") or 0)
+            done = last = 0
+            progress("[shopee] baixando o feed...")
+            with open(path, "wb") as f:
+                for chunk in r.iter_content(1 << 20):          # já descompacta gzip sozinho
+                    f.write(chunk)
+                    done += len(chunk)
+                    if done - last >= 25 << 20:
+                        last = done
+                        progress(f"[shopee] baixados {done >> 20} MB" + (f" de {total >> 20} MB" if total else ""))
+        progress(f"[shopee] download concluído ({done >> 20} MB). Lendo os produtos...")
+        with open(path, encoding="utf-8-sig", newline="") as fh:
+            yield from parse(fh, category_of, opts, progress)
+        progress("[shopee] leitura concluída.")
