@@ -4,6 +4,7 @@ O link do feed contém o seu identificador de afiliado: fica só na variável de
 SHOPEE_FEED_URL (ou no Secret do GitHub), nunca em arquivos do projeto.
 """
 import csv
+import re
 import sys
 import tempfile
 from collections import Counter, defaultdict
@@ -97,8 +98,8 @@ def fetch(url: str, category_of, opts: dict | None = None, progress=_say):
     progress("[shopee] leitura concluída.")
 
 
-GPU_HINTS = ("placa de v", "geforce", "radeon", "rtx", " rx ", "gtx")
-SSD_HINTS = ("ssd", "nvme", "m 2")
+GPU_HINT = re.compile(r"\b(placa de v[ií]deo|geforce|radeon|rtx|rx|gtx)\b")
+SSD_HINT = re.compile(r"\b(ssd|nvme|m 2)\b")     # palavras inteiras: "rocam 2005" não é "m 2"
 
 
 def diagnose(fh, gpu_cfg: dict, ssd_cfg: dict, opts: dict | None = None):
@@ -112,8 +113,8 @@ def diagnose(fh, gpu_cfg: dict, ssd_cfg: dict, opts: dict | None = None):
     for row in csv.DictReader(fh):
         total += 1
         title = row.get("title") or ""
-        t = f" {filters.norm(title)} "
-        kind = "gpu" if any(h in t for h in GPU_HINTS) else "ssd" if any(h in t for h in SSD_HINTS) else None
+        t = filters.norm(title)
+        kind = "gpu" if GPU_HINT.search(t) else "ssd" if SSD_HINT.search(t) else None
         if not kind:
             continue
         cfg = gpu_cfg if kind == "gpu" else ssd_cfg

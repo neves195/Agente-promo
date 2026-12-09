@@ -223,3 +223,12 @@ def test_shopee_diagnose_counts_reasons():
     assert stats[("gpu", "APROVADO")] == 2 and stats[("ssd", "APROVADO")] == 1
     assert stats[("ssd", "loja com nota abaixo de 4.5")] == 1
     assert any("excluída" in r for (k, r) in stats if k == "gpu")          # a placa usada
+
+
+def test_diagnose_hints_use_whole_words():
+    from agent.sources import shopee
+    n = filters.norm
+    assert not shopee.SSD_HINT.search(n("Atuador Marcha Lenta Ford Ka Zetec Rocam 2005 2006"))
+    assert shopee.SSD_HINT.search(n("SSD Kingston NV3 1TB M.2 NVMe"))
+    assert shopee.GPU_HINT.search(n("Placa de Vídeo RTX4060 8GB"))
+    assert not shopee.GPU_HINT.search(n("Camiseta Max Rxsport"))
