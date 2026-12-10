@@ -33,7 +33,7 @@ alerts:
   # Preço-alvo: avisa quando uma oferta que passou nos filtros chegar no valor (R$) que você definir.
   # Chaves: modelo de GPU do catálogo do config.yaml, ou "ssd" para qualquer SSD aprovado.
   targets:
-    "rtx 5060": 2400
+    "rtx 5060": 3500
     "rtx 5050": 1900     # valor de partida: ajuste ao que você considera uma boa compra
 
 delivery:
