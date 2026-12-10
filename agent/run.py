@@ -1,7 +1,8 @@
 """Uso:
   python -m agent.run --dry-run                 # busca de verdade, só imprime
   python -m agent.run --fixtures tests/fixtures # offline, usa JSONs de exemplo
-  python -m agent.run                           # busca e envia no WhatsApp
+  python -m agent.run                           # busca e envia o resumo do dia + alertas
+  python -m agent.run --alerts-only             # busca e envia só os alertas (uso de hora em hora)
   python -m agent.run --discover https://site-de-promocoes.com.br   # lista feeds RSS da página
   python -m agent.run --check-feeds             # testa os feeds do config.yaml
   python -m agent.run --test-send               # manda uma mensagem de teste pelo canal do profile.yaml
@@ -72,6 +73,8 @@ def main(argv=None):
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--profile", default="profile.yaml")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--alerts-only", action="store_true",
+                    help="não envia o resumo do dia, só os alertas (para rodar de hora em hora)")
     ap.add_argument("--fixtures")
     ap.add_argument("--discover", metavar="URL")
     ap.add_argument("--check-feeds", action="store_true")
@@ -134,7 +137,8 @@ def main(argv=None):
     hist.record(offers, today)
 
     msg = notify.format_message(ranked, today.strftime("%d/%m/%Y"), cfg["gpu"]["max_price"], cfg["ssd"]["max_price"])
-    print(msg)
+    if not args.alerts_only:
+        print(msg)
 
     hits = hist.new_alerts(alerts.find(offers, cfg["targets"], cfg["drop_alert"]))
     alert_msg = notify.format_alert(hits, cfg["targets"], cfg["drop_alert"]) if hits else None
@@ -144,8 +148,9 @@ def main(argv=None):
         if alert_msg:                       # o alerta vai primeiro, separado do resumo do dia
             notify.send(alert_msg, cfg)
             hist.mark_alerted(hits, today)
-        notify.send(msg, cfg)
-        print("\n[enviado]")
+        if not args.alerts_only:
+            notify.send(msg, cfg)
+        print("\n[enviado]" if (alert_msg or not args.alerts_only) else "\n[sem alertas novos]")
 
 
 if __name__ == "__main__":

@@ -2,8 +2,13 @@ name: Promo agent (ofertas de PC)
 
 on:
   schedule:
-    - cron: "0 11 * * *"      # 08:00 em Brasília
+    - cron: "17 11 * * *"     # 08:17 em Brasília: resumo do dia + alertas
+    - cron: "47 * * * *"      # todo início de hora: só alertas (cobre a madrugada)
   workflow_dispatch:
+
+concurrency:
+  group: promo-agent
+  cancel-in-progress: false
 
 jobs:
   run:
@@ -23,7 +28,13 @@ jobs:
           key: promo-history-${{ github.run_id }}
           restore-keys: promo-history-
       - run: python -m pytest -q
-      - run: python -m agent.run
+      - name: Roda o agente
+        run: |
+          if [ "${{ github.event.schedule }}" = "47 * * * *" ]; then
+            python -m agent.run --alerts-only
+          else
+            python -m agent.run
+          fi
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
