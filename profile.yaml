@@ -12,7 +12,7 @@ setup:
 
 wants:
   gpu:
-    max_price: 2500
+    max_price: 3500                  # teto de preço da placa de vídeo (R$)
     min_price: 600                   # abaixo disso quase sempre é golpe/anúncio errado
     min_vram_gb: 8                   # descarta placas com menos VRAM (6GB já limita jogos novos)
   ssd:
