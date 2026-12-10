@@ -10,6 +10,10 @@ setup:
   case: "Pichau CV100"               # (ainda não usado nos filtros)
   storage: ["SSD 120GB (Windows)", "HD 500GB (jogos)"]
 
+# Fonte que você aceitaria comprar (opcional). Com ela, o agente também mostra placas mais fortes,
+# marcadas "exige fonte nova", e soma est_cost (R$, estimativa SUA) na comparação. Apague o bloco para desligar.
+psu_upgrade: {watts: 650, quality: good, est_cost: 400}
+
 wants:
   gpu:
     max_price: 3500                  # teto de preço da placa de vídeo (R$)

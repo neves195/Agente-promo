@@ -3,7 +3,9 @@
 gpu:
   queries: ["placa de video rtx", "placa de video rx", "placa de video geforce"]
   # Catálogo: desempenho relativo APROXIMADO em 1080p (RTX 3050 = 100) e consumo (W).
-  # O agente só mostra modelos que cabem na fonte do perfil (ver psu_limit_factor).
+  # O agente mostra modelos que cabem na fonte atual do perfil e, se houver `psu_upgrade`, também os que
+  # exigem fonte nova (marcados com aviso, com o custo da fonte somado na comparação).
+  # desempenho e watts são valores APROXIMADOS: confira antes de comprar.
   catalog:
     "rtx 3050":    {perf: 100, watts: 130}
     "rtx 5050":    {perf: 135, watts: 130}
@@ -13,6 +15,14 @@ gpu:
     "rtx 4060 ti": {perf: 185, watts: 160}
     "rtx 5060 ti": {perf: 220, watts: 180}
     "rtx 4070":    {perf: 240, watts: 200}
+    "rtx 4070 super": {perf: 280, watts: 220}
+    "rtx 5070":    {perf: 290, watts: 250}
+    "rtx 5070 ti": {perf: 340, watts: 300}
+    "rtx 5080":    {perf: 450, watts: 360}
+    "rx 7700 xt":  {perf: 240, watts: 245}
+    "rx 7800 xt":  {perf: 290, watts: 263}
+    "rx 9070":     {perf: 310, watts: 220}
+    "rx 9070 xt":  {perf: 350, watts: 304}
     "rx 6600":     {perf: 130, watts: 132}
     "rx 6600 xt":  {perf: 150, watts: 160}
     "rx 7600":     {perf: 155, watts: 165}

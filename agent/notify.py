@@ -12,6 +12,13 @@ def brl(v: float) -> str:
     return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def psu_note(o: Offer) -> str:
+    if not o.needs_new_psu:
+        return ""
+    cost = f" (+{brl(o.extra_cost)[:-3]} est.)" if o.extra_cost else ""
+    return f"\n⚠️ Exige fonte nova{cost}"
+
+
 def format_message(ranked: dict[str, list[Offer]], today: str, gpu_max: float, ssd_max: float) -> str:
     lines = [f"🔥 *Ofertas do dia – {today}*"]
     titles = {"gpu": f"🎮 *Placas de vídeo (até {brl(gpu_max)[:-3]})*", "ssd": f"💾 *SSD 1TB (até {brl(ssd_max)[:-3]})*"}
@@ -23,7 +30,7 @@ def format_message(ranked: dict[str, list[Offer]], today: str, gpu_max: float, s
         for i, o in enumerate(ranked[cat], 1):
             desc = f" ({o.discount_vs_history:.0%} abaixo do normal)" if o.discount_vs_history >= 0.05 else ""
             name = o.title if len(o.title) <= 70 else o.title[:67] + "..."
-            lines.append(f"{i}. {brl(o.price)}{desc} – {name}\n{o.url}")
+            lines.append(f"{i}. {brl(o.price)}{desc} – {name}\n{o.url}{psu_note(o)}")
     return "\n".join(lines)
 
 
@@ -32,7 +39,7 @@ def format_alert(hits: list[Offer], targets: dict[str, float]) -> str:
     for o in hits:
         t = targets.get(o.model_key if o.category == "gpu" else "ssd", o.price)
         name = o.title if len(o.title) <= 70 else o.title[:67] + "..."
-        lines.append(f"\n{brl(o.price)} (alvo {brl(t)}) – {name}\n{o.url}")
+        lines.append(f"\n{brl(o.price)} (alvo {brl(t)}) – {name}\n{o.url}{psu_note(o)}")
         if o.international:
             lines.append("⚠️ Internacional: confira imposto no carrinho, prazo e garantia.")
     return "\n".join(lines)

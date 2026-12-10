@@ -16,7 +16,8 @@ G, S = CFG["gpu"], CFG["ssd"]
 def test_gpu_models_and_variants():
     assert filters.match_gpu("Placa RTX4060 8GB PNY", G)[0] == "rtx 4060"
     assert filters.match_gpu("RTX 4060 Ti 8GB", G)[0] == "rtx 4060 ti"
-    assert filters.match_gpu("RX 7600 XT 16GB", G) is None          # 190W: fora da lista
+    assert filters.match_gpu("RX 7600 XT 16GB", G)[0] == "rx 7600 xt"  # 190W: só com fonte nova
+    assert "rx 7600 xt" in G["needs_new_psu"] and "rx 7600" not in G["needs_new_psu"]
     assert filters.match_gpu("RTX 4090", G) is None
     assert filters.match_gpu("RTX 3050 usada", G) is None
 
@@ -39,10 +40,16 @@ def test_end_to_end_offline(capsys):
 
 
 def test_profile_drives_gpu_limit():
-    assert round(G["watts_limit"]) == 165
-    assert "rx 7600" in G["allowed"] and "rtx 3060" not in G["allowed"]
+    assert round(G["watts_limit"]) == 165                       # fonte ATUAL: 500W qualidade low
+    assert "rx 7600" in G["allowed"] and "rx 7600" not in G["needs_new_psu"]
+    assert "rtx 3060" in G["needs_new_psu"]                     # 170W: exige a fonte nova do perfil
+    assert "rtx 5080" not in G["allowed"]                       # 360W: nem com a fonte nova (650W good = 325W)
+    no_upgrade = {k: v for k, v in PROFILE.items() if k != "psu_upgrade"}
+    g2 = profile.build(RULES, no_upgrade)["gpu"]
+    assert "rtx 3060" not in g2["allowed"] and not g2["needs_new_psu"]
     strong = {**PROFILE, "setup": {**PROFILE["setup"], "psu": {"watts": 750, "quality": "good"}}}
-    assert "rtx 4070" in profile.build(RULES, strong)["gpu"]["allowed"]
+    assert "rtx 5070" in profile.build(RULES, strong)["gpu"]["allowed"]
+    assert "rtx 5070" not in profile.build(RULES, strong)["gpu"]["needs_new_psu"]   # a fonte atual já aguenta
 
 
 def test_no_m2_slot_accepts_sata():
@@ -87,7 +94,7 @@ def test_profile_rejects_bad_targets():
     bad = {**PROFILE, "alerts": {"targets": {"rtx 9999": 1000}}}
     with pytest.raises(ValueError):
         profile.build(RULES, bad)
-    too_strong = {**PROFILE, "alerts": {"targets": {"rtx 4070": 2000}}}
+    too_strong = {**PROFILE, "alerts": {"targets": {"rtx 5080": 6000}}}
     with pytest.raises(ValueError):
         profile.build(RULES, too_strong)
 
@@ -209,7 +216,7 @@ def test_vram_filter_and_explanations():
     assert filters.match_gpu("Placa de Vídeo RTX 3050 8GB GDDR6", G)[0] == "rtx 3050"
     assert filters.match_gpu("Placa de Vídeo RTX 3050 6GD6, 6GB", G) is None
     assert filters.explain_gpu("RTX 3050 6GB", G)[1].startswith("VRAM de 6GB")
-    assert filters.explain_gpu("RTX 4070 12GB", G)[1] == "RTX 4070 consome mais do que a fonte aguenta"
+    assert filters.explain_gpu("RTX 5080 16GB", G)[1] == "RTX 5080 consome mais do que a fonte aguenta"
     assert filters.explain_gpu("Mouse gamer", G)[1] == "modelo fora do catálogo"
     assert filters.explain_ssd("SSD Genérico 1TB NVMe", S)[1] == "marca fora da lista de confiáveis"
     assert filters.explain_ssd("SSD Kingston 512GB NVMe", S)[1].startswith("não é de 1TB") or "excluída" in filters.explain_ssd("SSD Kingston 512GB NVMe", S)[1]
@@ -232,3 +239,17 @@ def test_diagnose_hints_use_whole_words():
     assert shopee.SSD_HINT.search(n("SSD Kingston NV3 1TB M.2 NVMe"))
     assert shopee.GPU_HINT.search(n("Placa de Vídeo RTX4060 8GB"))
     assert not shopee.GPU_HINT.search(n("Camiseta Max Rxsport"))
+
+
+def test_psu_upgrade_flag_and_total_cost_ranking():
+    from agent import notify
+    from agent.models import Offer
+    from agent.scoring import rank
+    a = filters.classify(Offer("T", "Placa RX 7600 8GB", 1700, "a", "gpu"), G, S)        # cabe na fonte atual
+    b = filters.classify(Offer("T", "Placa RTX 4070 Super 12GB", 3300, "b", "gpu"), G, S)  # exige fonte nova
+    assert not a.needs_new_psu and a.extra_cost == 0
+    assert b.needs_new_psu and b.extra_cost == 400 and b.model_key == "rtx 4070 super"
+    ranked = rank([a, b], 5)["gpu"]
+    assert b.score == 280 / (3300 + 400) * 1000                  # a comparação já inclui a fonte
+    msg = notify.format_message({"gpu": ranked, "ssd": []}, "01/01/2027", 3500, 1000)
+    assert "Exige fonte nova (+R$ 400 est.)" in msg and msg.count("Exige fonte nova") == 1

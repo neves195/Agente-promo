@@ -90,6 +90,8 @@ def classify(offer: Offer, gpu_cfg: dict, ssd_cfg: dict) -> Offer | None:
         if not m or not (cfg["min_price"] <= offer.price <= cfg["max_price"]):
             return None
         offer.model_key, offer.perf = m
+        offer.needs_new_psu = m[0] in cfg.get("needs_new_psu", ())
+        offer.extra_cost = cfg.get("psu_upgrade_cost", 0.0) if offer.needs_new_psu else 0.0
         return offer
     if offer.category == "ssd":
         key = match_ssd(offer.title, ssd_cfg)

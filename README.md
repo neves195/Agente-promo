@@ -65,6 +65,10 @@ python -m agent.run             # busca e envia (canal definido em profile.yaml)
 
 ## ⚙️ Configuração
 
+> **Placas que exigem fonte nova:** se `profile.yaml` tiver o bloco `psu_upgrade` (a fonte que você aceitaria comprar), o agente também mostra placas
+> mais fortes que a fonte atual não aguenta, marcadas com "⚠️ Exige fonte nova". O custo estimado da fonte (`est_cost`, valor seu) é somado
+> **só na comparação de custo-benefício**; o teto de preço continua valendo para a placa. Apague o bloco para desligar.
+
 | Arquivo | Para quê |
 |---|---|
 | `profile.yaml` | **O seu PC e o que você quer comprar** (placa-mãe, CPU, fonte, orçamentos). É o que muda de pessoa para pessoa. |
