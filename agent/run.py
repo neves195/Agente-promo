@@ -136,8 +136,8 @@ def main(argv=None):
     msg = notify.format_message(ranked, today.strftime("%d/%m/%Y"), cfg["gpu"]["max_price"], cfg["ssd"]["max_price"])
     print(msg)
 
-    hits = hist.new_alerts(alerts.find(offers, cfg["targets"]))
-    alert_msg = notify.format_alert(hits, cfg["targets"]) if hits else None
+    hits = hist.new_alerts(alerts.find(offers, cfg["targets"], cfg["drop_alert"]))
+    alert_msg = notify.format_alert(hits, cfg["targets"], cfg["drop_alert"]) if hits else None
     if alert_msg:
         print("\n" + alert_msg)
     if not (args.dry_run or args.fixtures):

@@ -35,4 +35,9 @@ def build(rules: dict, profile: dict) -> dict:
             raise ValueError(f"Alvo de preço para modelo desconhecido: {key!r}")
         if key != "ssd" and key not in allowed:
             raise ValueError(f"{key!r} passa do limite de consumo mesmo com a fonte nova do perfil ({limit:.0f}W); ajuste psu/psu_upgrade ou tire o alvo")
-    return {**rules, "gpu": gpu, "ssd": ssd, "delivery": profile.get("delivery", {}), "targets": targets}
+    drop = (profile.get("alerts", {}).get("drop") or None)
+    if drop:
+        if not 1 <= float(drop["percent"]) <= 90:
+            raise ValueError("alerts.drop.percent deve estar entre 1 e 90")
+        drop = {"percent": float(drop["percent"]), "categories": list(drop.get("categories") or ["gpu"])}
+    return {**rules, "drop_alert": drop, "gpu": gpu, "ssd": ssd, "delivery": profile.get("delivery", {}), "targets": targets}

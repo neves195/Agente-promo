@@ -25,7 +25,12 @@ wants:
     min_price: 250
 
 alerts:
-  # Avisa no WhatsApp quando uma oferta que passou nos filtros chegar no preço-alvo (R$).
+  # Queda de preço: avisa quando uma oferta estiver X% (ou mais) abaixo do preço normal dos últimos 30 dias.
+  # Precisa de alguns dias de histórico (o agente guarda o menor preço por modelo a cada rodada).
+  drop:
+    percent: 10
+    categories: [gpu]    # gpu | ssd
+  # Preço-alvo: avisa quando uma oferta que passou nos filtros chegar no valor (R$) que você definir.
   # Chaves: modelo de GPU do catálogo do config.yaml, ou "ssd" para qualquer SSD aprovado.
   targets:
     "rtx 5060": 2400

@@ -34,12 +34,18 @@ def format_message(ranked: dict[str, list[Offer]], today: str, gpu_max: float, s
     return "\n".join(lines)
 
 
-def format_alert(hits: list[Offer], targets: dict[str, float]) -> str:
-    lines = ["🚨 *ALERTA DE PREÇO-ALVO*"]
+def format_alert(hits: list[Offer], targets: dict[str, float], drop: dict | None = None) -> str:
+    from .alerts import hit_drop, hit_target, target_for
+    lines = ["🚨 *ALERTA DE PREÇO*"]
     for o in hits:
-        t = targets.get(o.model_key if o.category == "gpu" else "ssd", o.price)
         name = o.title if len(o.title) <= 70 else o.title[:67] + "..."
-        lines.append(f"\n{brl(o.price)} (alvo {brl(t)}) – {name}\n{o.url}{psu_note(o)}")
+        why = []
+        if hit_target(o, targets):
+            why.append(f"alvo {brl(target_for(o, targets))}")
+        if hit_drop(o, drop):
+            med = o.extra.get("history_median")
+            why.append(f"{o.discount_vs_history:.0%} abaixo do normal" + (f" ({brl(med)})" if med else ""))
+        lines.append(f"\n{brl(o.price)} ({'; '.join(why)}) – {name}\n{o.url}{psu_note(o)}")
         if o.international:
             lines.append("⚠️ Internacional: confira imposto no carrinho, prazo e garantia.")
     return "\n".join(lines)

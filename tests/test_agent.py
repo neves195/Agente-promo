@@ -253,3 +253,39 @@ def test_psu_upgrade_flag_and_total_cost_ranking():
     assert b.score == 280 / (3300 + 400) * 1000                  # a comparação já inclui a fonte
     msg = notify.format_message({"gpu": ranked, "ssd": []}, "01/01/2027", 3500, 1000)
     assert "Exige fonte nova (+R$ 400 est.)" in msg and msg.count("Exige fonte nova") == 1
+
+
+def test_price_drop_alert_uses_history_and_dedups():
+    from datetime import date, timedelta
+    from agent import alerts, notify
+    from agent.history import History
+    from agent.models import Offer
+    drop = CFG["drop_alert"]
+    assert drop == {"percent": 10.0, "categories": ["gpu"]}
+    h = History(":memory:")
+    today = date(2027, 1, 10)
+    for i in range(1, 6):                                    # 5 dias de histórico: menor preço R$ 2.000
+        h.record([Offer("T", "x", 2000, "u", "gpu", "rtx 5060")], today - timedelta(days=i))
+    mk = lambda price, url, cat="gpu", key="rtx 5060": Offer("T", "Placa RTX 5060 8GB", price, url, cat, key)
+    offers = [mk(1750, "u1"), mk(1900, "u2"), mk(1700, "u3", "ssd", "ssd:kingston")]
+    h.annotate(offers, 30, today)
+    assert round(offers[0].discount_vs_history, 3) == 0.125 and offers[0].extra["history_median"] == 2000
+    hits = alerts.find(offers, {}, drop)
+    assert [o.url for o in hits] == ["u1"]                   # u2: só 5% abaixo; ssd: categoria fora
+    msg = notify.format_alert(hits, {}, drop)
+    assert "13% abaixo do normal" in msg or "12% abaixo do normal" in msg
+    assert "R$ 2.000,00" in msg
+    assert len(h.new_alerts(hits)) == 1
+    h.mark_alerted(hits, today)
+    assert h.new_alerts(hits) == []
+
+
+def test_drop_alert_without_history_is_silent_and_validated():
+    import pytest
+    from agent import alerts
+    from agent.models import Offer
+    o = Offer("T", "RTX 5060", 100, "u", "gpu", "rtx 5060")     # sem histórico: discount_vs_history = 0
+    assert alerts.find([o], {}, {"percent": 10.0, "categories": ["gpu"]}) == []
+    bad = {**PROFILE, "alerts": {"drop": {"percent": 0}}}
+    with pytest.raises(ValueError):
+        profile.build(RULES, bad)

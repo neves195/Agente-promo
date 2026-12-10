@@ -25,6 +25,7 @@ class History:
             med = self.median(o.model_key, days, today)
             if med:
                 o.discount_vs_history = (med - o.price) / med
+                o.extra["history_median"] = med
 
     def record(self, offers: list[Offer], today: date) -> None:
         best: dict[str, float] = {}

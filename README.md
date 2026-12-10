@@ -132,6 +132,21 @@ VRAM abaixo do mínimo, preço fora da faixa, loja com nota baixa...), com exemp
 
 `min_vram_gb` (em `profile.yaml`) descarta placas com pouca memória de vídeo; o padrão é 8.
 
+### Alertas de queda de preço
+Em `profile.yaml`, `alerts.drop`: o agente guarda o **menor preço de cada modelo por dia** e avisa quando uma oferta nova estiver
+`percent`% (ou mais) abaixo da **mediana dos últimos 30 dias**.
+
+```yaml
+alerts:
+  drop:
+    percent: 10
+    categories: [gpu]    # gpu | ssd
+```
+
+- Precisa de **pelo menos 3 dias de histórico** do modelo; antes disso só valem os preços-alvo.
+- O histórico mistura as fontes (o menor preço entre todas as ofertas aprovadas do dia).
+- Cada anúncio só avisa uma vez, a não ser que o preço caia ainda mais. A mensagem mostra a queda e o preço normal.
+
 ### Alertas de preço-alvo
 Em `profile.yaml`, seção `alerts.targets`, defina o preço (R$) que você considera uma boa compra por modelo:
 
