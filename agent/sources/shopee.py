@@ -43,6 +43,7 @@ def parse(fh, category_of, opts: dict | None = None, progress=None):
     min_rating = float(opts.get("min_shop_rating", 0))
     official = bool(opts.get("official", False))
     use_affiliate = bool(opts.get("use_affiliate_links", False))
+    pix = float(opts.get("pix_discount_percent", 0))
     for n, row in enumerate(csv.DictReader(fh), 1):
         if progress and n % 200_000 == 0:
             progress(f"[shopee] {n:,} produtos lidos...".replace(",", "."))
@@ -56,6 +57,9 @@ def parse(fh, category_of, opts: dict | None = None, progress=None):
         rating = _num(row.get("shop_rating"))
         if not price or (rating is not None and rating < min_rating):
             continue
+        list_price = price
+        if pix:                               # o feed não traz o preço Pix/cupom: estima pelo desconto típico
+            price = round(price * (1 - pix / 100), 2)
         link = (use_affiliate and row.get("product_short link")) or row.get("product_link") or ""
         if not link:
             continue
@@ -66,7 +70,8 @@ def parse(fh, category_of, opts: dict | None = None, progress=None):
             international=bool(cb) and not cb.startswith("non"),
             extra={"shop": row.get("shop_name"), "shop_rating": rating,
                    "discount_percentage": _num(row.get("discount_percentage")),
-                   "list_price": _num(row.get("price"))},
+                   "list_price": _num(row.get("price")), "pix_estimate": bool(pix),
+                   "feed_price": list_price},
         )
 
 

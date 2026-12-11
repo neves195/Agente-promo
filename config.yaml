@@ -60,6 +60,9 @@ sources:
     # O link vai SÓ na variável de ambiente SHOPEE_FEED_URL (Secret do GitHub), nunca aqui.
     official: true             # o feed é de lojas oficiais
     min_shop_rating: 4.5       # descarta lojas com nota menor
+    # O feed só traz o preço de lista. Cupom + Pix costuma dar ~10% a menos (ex.: R$3.776,90 -> R$3.382,75).
+    # Os limites de preço (R$3.500 etc.) passam a valer sobre esse preço Pix ESTIMADO.
+    pix_discount_percent: 10
     use_affiliate_links: false # false = link normal do produto (sem comissão de afiliado)
   rss:
     enabled: false

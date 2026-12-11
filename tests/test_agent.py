@@ -108,7 +108,7 @@ def test_ml_international_flag():
 def test_shopee_feed_parsing():
     from agent.run import category_of
     from agent.sources import shopee
-    opts = {**RULES["sources"]["shopee"]}
+    opts = {**RULES["sources"]["shopee"], "pix_discount_percent": 0}
     with open(ROOT / "tests/fixtures/shopee_feed.csv", encoding="utf-8", newline="") as fh:
         offers = {o.url.rsplit("/", 1)[-1]: o for o in shopee.parse(fh, category_of(CFG), opts)}
     assert set(offers) == {"111", "112", "116"}          # fora: marca-texto, usada e loja nota 3.9
@@ -289,3 +289,11 @@ def test_drop_alert_without_history_is_silent_and_validated():
     bad = {**PROFILE, "alerts": {"drop": {"percent": 0}}}
     with pytest.raises(ValueError):
         profile.build(RULES, bad)
+
+
+def test_shopee_pix_estimate():
+    import io
+    from agent.sources import shopee
+    csv_text = "title,price,sale_price,condition,shop_rating,product_link\nPlaca RTX 5060 8GB,3900,3900,new,4.9,https://x/1\n"
+    offers = list(shopee.parse(io.StringIO(csv_text), lambda t: "gpu", {"pix_discount_percent": 10}))
+    assert offers[0].price == 3510.0 and offers[0].extra["feed_price"] == 3900.0

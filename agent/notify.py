@@ -19,6 +19,12 @@ def psu_note(o: Offer) -> str:
     return f"\n⚠️ Exige fonte nova{cost}"
 
 
+def pix_note(o: Offer) -> str:
+    if o.extra.get("pix_estimate"):
+        return f"\n(≈ preço no Pix; preço de lista {brl(o.extra['feed_price'])} — confirme no app)"
+    return ""
+
+
 def format_message(ranked: dict[str, list[Offer]], today: str, gpu_max: float, ssd_max: float) -> str:
     lines = [f"🔥 *Ofertas do dia – {today}*"]
     titles = {"gpu": f"🎮 *Placas de vídeo (até {brl(gpu_max)[:-3]})*", "ssd": f"💾 *SSD 1TB (até {brl(ssd_max)[:-3]})*"}
@@ -30,7 +36,7 @@ def format_message(ranked: dict[str, list[Offer]], today: str, gpu_max: float, s
         for i, o in enumerate(ranked[cat], 1):
             desc = f" ({o.discount_vs_history:.0%} abaixo do normal)" if o.discount_vs_history >= 0.05 else ""
             name = o.title if len(o.title) <= 70 else o.title[:67] + "..."
-            lines.append(f"{i}. {brl(o.price)}{desc} – {name}\n{o.url}{psu_note(o)}")
+            lines.append(f"{i}. {brl(o.price)}{desc} – {name}\n{o.url}{pix_note(o)}{psu_note(o)}")
     return "\n".join(lines)
 
 
@@ -45,7 +51,7 @@ def format_alert(hits: list[Offer], targets: dict[str, float], drop: dict | None
         if hit_drop(o, drop):
             med = o.extra.get("history_median")
             why.append(f"{o.discount_vs_history:.0%} abaixo do normal" + (f" ({brl(med)})" if med else ""))
-        lines.append(f"\n{brl(o.price)} ({'; '.join(why)}) – {name}\n{o.url}{psu_note(o)}")
+        lines.append(f"\n{brl(o.price)} ({'; '.join(why)}) – {name}\n{o.url}{pix_note(o)}{psu_note(o)}")
         if o.international:
             lines.append("⚠️ Internacional: confira imposto no carrinho, prazo e garantia.")
     return "\n".join(lines)
