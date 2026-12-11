@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: "17 11 * * *"     # 08:17 em Brasília: resumo do dia + alertas
     - cron: "47 * * * *"      # todo início de hora: só alertas (cobre a madrugada)
+    - cron: "7,27 * 11,12 12 *"  # 12.12: mais duas checagens por hora (só alertas); pode apagar depois
   workflow_dispatch:
 
 concurrency:
@@ -30,7 +31,8 @@ jobs:
       - run: python -m pytest -q
       - name: Roda o agente
         run: |
-          if [ "${{ github.event.schedule }}" = "47 * * * *" ]; then
+          # manual e o cron das 08:17 mandam o resumo completo; os demais crons só alertas
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" != "17 11 * * *" ]; then
             python -m agent.run --alerts-only
           else
             python -m agent.run
