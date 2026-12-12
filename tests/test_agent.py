@@ -297,3 +297,21 @@ def test_shopee_pix_estimate():
     csv_text = "title,price,sale_price,condition,shop_rating,product_link\nPlaca RTX 5060 8GB,3900,3900,new,4.9,https://x/1\n"
     offers = list(shopee.parse(io.StringIO(csv_text), lambda t: "gpu", {"pix_discount_percent": 10}))
     assert offers[0].price == 3510.0 and offers[0].extra["feed_price"] == 3900.0
+
+
+def test_psu_rules():
+    P = CFG["psu"]
+    assert filters.match_psu("Fonte ATX 500W 80 Plus Bronze Corsair CV500", P) == ("psu:corsair", 500.0)
+    assert filters.match_psu("Fonte 550W 80Plus Bronze Gigabyte P550B", P)[1] == 550.0
+    assert filters.match_psu("Fonte ATX 500W Real Corsair", P) is None            # sem 80 Plus
+    assert filters.match_psu("Fonte ATX 750W 80 Plus MSI", P) is None             # acima de 650 W
+    assert filters.match_psu("Fonte 500W 80 Plus Xyz Generica", P) is None        # marca fora da lista
+    assert filters.match_psu("Carregador Fonte 65W Notebook", P) is None
+
+
+def test_psu_end_to_end(capsys):
+    main(["--fixtures", str(Path(__file__).parent / "fixtures")])
+    out = capsys.readouterr().out
+    assert "🔌" in out and "MLB-21" in out and "MLB-22" in out
+    for bad in ("MLB-23", "MLB-24", "MLB-25", "MLB-26", "MLB-27"):
+        assert bad not in out

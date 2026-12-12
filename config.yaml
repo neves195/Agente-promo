@@ -41,6 +41,16 @@ ssd:
   exclude_words: [usado, usada, seminovo, externo, externa, portatil, "case", gabinete,
                   adaptador, enclosure, "2tb", "512gb", "500gb", "256gb", "4tb", "kit"]
 
+psu:
+  queries: ["fonte atx 500w 80 plus", "fonte atx 550w 80 plus bronze", "fonte atx 650w 80 plus"]
+  require_80plus: true
+  trusted_brands: [corsair, gigabyte, msi, "cooler master", xpg, adata, redragon, seasonic, evga,
+                   "be quiet", thermaltake, deepcool, "super flower", pcyes, gamemax, aerocool,
+                   "mancer", "pichau", "gamdias", "fortrek", "rise mode", "brazil pc"]
+  exclude_words: [usado, usada, seminovo, defeito, notebook, laptop, carregador, adaptador, cabo,
+                  extensor, extensora, chaveada, "12v", "5v", led, camera, impressora, "tv box",
+                  "kit", "mini itx", sfx, "mini pc", testador]
+
 scoring:
   suspect_below_median: 0.55   # preço < 55% da mediana do grupo => provável golpe, descarta
   top_n: 5

@@ -17,6 +17,7 @@ def build(rules: dict, profile: dict) -> dict:
     upgrade_limit = upgrade["watts"] * factor[upgrade.get("quality", "standard")] if upgrade else current_limit
     limit = max(current_limit, upgrade_limit)
     wants_gpu, wants_ssd = profile["wants"]["gpu"], profile["wants"]["ssd"]
+    wants_psu = profile["wants"].get("psu")
 
     catalog = rules["gpu"]["catalog"]
     allowed = {m: v["perf"] for m, v in catalog.items() if v["watts"] <= limit}
@@ -29,15 +30,16 @@ def build(rules: dict, profile: dict) -> dict:
            "psu_upgrade_cost": float(upgrade.get("est_cost", 0)) if upgrade else 0.0}
     ssd = {**rules["ssd"], **wants_ssd,
            "nvme_only": profile["setup"]["motherboard"].get("m2_slots", 0) > 0}
+    psu = {**rules["psu"], **wants_psu} if wants_psu and "psu" in rules else None
     targets = {str(k).lower(): float(v) for k, v in (profile.get("alerts", {}).get("targets") or {}).items()}
     for key in targets:
-        if key != "ssd" and key not in rules["gpu"]["catalog"]:
+        if key not in ("ssd", "psu") and key not in rules["gpu"]["catalog"]:
             raise ValueError(f"Alvo de preço para modelo desconhecido: {key!r}")
-        if key != "ssd" and key not in allowed:
+        if key not in ("ssd", "psu") and key not in allowed:
             raise ValueError(f"{key!r} passa do limite de consumo mesmo com a fonte nova do perfil ({limit:.0f}W); ajuste psu/psu_upgrade ou tire o alvo")
     drop = (profile.get("alerts", {}).get("drop") or None)
     if drop:
         if not 1 <= float(drop["percent"]) <= 90:
             raise ValueError("alerts.drop.percent deve estar entre 1 e 90")
         drop = {"percent": float(drop["percent"]), "categories": list(drop.get("categories") or ["gpu"])}
-    return {**rules, "drop_alert": drop, "gpu": gpu, "ssd": ssd, "delivery": profile.get("delivery", {}), "targets": targets}
+    return {**rules, "drop_alert": drop, "gpu": gpu, "ssd": ssd, "psu": psu, "delivery": profile.get("delivery", {}), "targets": targets}

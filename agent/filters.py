@@ -82,7 +82,38 @@ def match_ssd(title: str, cfg: dict) -> str | None:
     return explain_ssd(title, cfg)[0]
 
 
-def classify(offer: Offer, gpu_cfg: dict, ssd_cfg: dict) -> Offer | None:
+def psu_watts(t: str) -> int | None:
+    """Potência citada no título normalizado ("500 w"), ignorando "80 plus"."""
+    m = re.search(r"(?<![0-9])(\d{3,4}) ?w\b", t)
+    return int(m.group(1)) if m else None
+
+
+def explain_psu(title: str, cfg: dict):
+    """Devolve ((chave "psu:marca", watts), None) se a fonte serve, ou (None, motivo da recusa)."""
+    t = norm(title)
+    for w in cfg["exclude_words"]:
+        if _has_word(t, w):
+            return None, f"palavra excluída: {w}"
+    if not re.search(r"\bfonte\b", t):
+        return None, "não é uma fonte de PC"
+    watts = psu_watts(t)
+    if watts is None:
+        return None, "sem potência no título"
+    if not (cfg["min_watts"] <= watts <= cfg["max_watts"]):
+        return None, f"{watts}W fora da faixa {cfg['min_watts']}-{cfg['max_watts']}W"
+    if cfg.get("require_80plus") and not re.search(r"80 ?plus", t):
+        return None, "sem certificação 80 Plus no título"
+    for brand in cfg["trusted_brands"]:
+        if _has_word(t, brand):
+            return (f"psu:{norm(brand)}", float(watts)), None
+    return None, "marca fora da lista de confiáveis"
+
+
+def match_psu(title: str, cfg: dict):
+    return explain_psu(title, cfg)[0]
+
+
+def classify(offer: Offer, gpu_cfg: dict, ssd_cfg: dict, psu_cfg: dict | None = None) -> Offer | None:
     """Preenche category/model_key/perf ou devolve None se a oferta não serve."""
     if offer.category == "gpu":
         m = match_gpu(offer.title, gpu_cfg)
@@ -99,17 +130,27 @@ def classify(offer: Offer, gpu_cfg: dict, ssd_cfg: dict) -> Offer | None:
             return None
         offer.model_key = key
         return offer
+    if offer.category == "psu" and psu_cfg:
+        m = match_psu(offer.title, psu_cfg)
+        if not m or not (psu_cfg["min_price"] <= offer.price <= psu_cfg["max_price"]):
+            return None
+        offer.model_key, offer.perf = m
+        return offer
     return None
+
+
+def _group(o: Offer) -> str:
+    return o.model_key if o.category == "gpu" else o.category
 
 
 def drop_suspects(offers: list[Offer], ratio: float) -> list[Offer]:
     """Descarta preços muito abaixo da mediana do mesmo grupo (modelo de GPU / SSD em geral)."""
     groups: dict[str, list[float]] = {}
     for o in offers:
-        groups.setdefault(o.model_key if o.category == "gpu" else "ssd", []).append(o.price)
+        groups.setdefault(_group(o), []).append(o.price)
     kept = []
     for o in offers:
-        prices = groups[o.model_key if o.category == "gpu" else "ssd"]
+        prices = groups[_group(o)]
         if len(prices) >= 3 and o.price < statistics.median(prices) * ratio:
             continue
         kept.append(o)

@@ -28,7 +28,9 @@ def category_of(cfg: dict):
     def inner(title):
         if filters.match_gpu(title, cfg["gpu"]):
             return "gpu"
-        return "ssd" if filters.match_ssd(title, cfg["ssd"]) else None
+        if filters.match_ssd(title, cfg["ssd"]):
+            return "ssd"
+        return "psu" if cfg.get("psu") and filters.match_psu(title, cfg["psu"]) else None
     return inner
 
 
@@ -43,9 +45,10 @@ def _safe(name: str, gen):
 def collect(cfg: dict, fixtures: str | None):
     shopee_opts = cfg["sources"].get("shopee", {})
     if fixtures:
-        for cat in ("gpu", "ssd"):
-            payload = json.loads((Path(fixtures) / f"ml_{cat}.json").read_text())
-            yield from mercadolivre.parse(payload, cat)
+        for cat in ("gpu", "ssd", "psu"):
+            f = Path(fixtures) / f"ml_{cat}.json"
+            if f.exists():
+                yield from mercadolivre.parse(json.loads(f.read_text()), cat)
         feed = Path(fixtures) / "feed.xml"
         if feed.exists():
             yield from rss.parse(feed.read_text(), category_of(cfg), "Feed (exemplo)")
@@ -56,8 +59,9 @@ def collect(cfg: dict, fixtures: str | None):
         return
     src = cfg["sources"]
     if src["mercadolivre"]["enabled"]:
-        for cat in ("gpu", "ssd"):
-            yield from _safe("Mercado Livre", mercadolivre.fetch(cfg[cat]["queries"], cat, src["mercadolivre"]["limit"]))
+        for cat in ("gpu", "ssd", "psu"):
+            if cfg.get(cat):
+                yield from _safe("Mercado Livre", mercadolivre.fetch(cfg[cat]["queries"], cat, src["mercadolivre"]["limit"]))
     if src["rss"]["enabled"] and src["rss"]["feeds"]:
         yield from _safe("RSS", rss.fetch(src["rss"]["feeds"], category_of(cfg)))
     if shopee_opts.get("enabled"):
@@ -125,7 +129,7 @@ def main(argv=None):
     raw = list(collect(cfg, args.fixtures))
     seen, offers = set(), []
     for o in raw:
-        o = filters.classify(o, cfg["gpu"], cfg["ssd"])
+        o = filters.classify(o, cfg["gpu"], cfg["ssd"], cfg.get("psu"))
         if o and o.url not in seen:
             seen.add(o.url)
             offers.append(o)
@@ -136,7 +140,7 @@ def main(argv=None):
     ranked = rank(offers, cfg["scoring"]["top_n"])
     hist.record(offers, today)
 
-    msg = notify.format_message(ranked, today.strftime("%d/%m/%Y"), cfg["gpu"]["max_price"], cfg["ssd"]["max_price"])
+    msg = notify.format_message(ranked, today.strftime("%d/%m/%Y"), cfg["gpu"]["max_price"], cfg["ssd"]["max_price"], cfg.get("psu"))
     if not args.alerts_only:
         print(msg)
 

@@ -24,17 +24,25 @@ wants:
     max_price: 1000
     min_price: 250
 
+  # Fonte de energia para um PC antigo (o do comprador da sua GTX 1050 Ti): ATX, 80 Plus, marca conhecida.
+  psu:
+    min_watts: 450
+    max_watts: 650
+    max_price: 400
+    min_price: 150
+
 alerts:
   # Queda de preço: avisa quando uma oferta estiver X% (ou mais) abaixo do preço normal dos últimos 30 dias.
   # Precisa de alguns dias de histórico (o agente guarda o menor preço por modelo a cada rodada).
   drop:
     percent: 10
-    categories: [gpu]    # gpu | ssd
+    categories: [gpu]    # gpu | ssd | psu
   # Preço-alvo: avisa quando uma oferta que passou nos filtros chegar no valor (R$) que você definir.
   # Chaves: modelo de GPU do catálogo do config.yaml, ou "ssd" para qualquer SSD aprovado.
   targets:
     "rtx 5060": 3500
     "rtx 5050": 1900     # valor de partida: ajuste ao que você considera uma boa compra
+    "psu": 300           # qualquer fonte aprovada (450-650 W, 80 Plus) até esse valor
 
 delivery:
   channel: telegram                  # telegram | whatsapp. Tokens/números ficam em variáveis de ambiente

@@ -25,10 +25,14 @@ def pix_note(o: Offer) -> str:
     return ""
 
 
-def format_message(ranked: dict[str, list[Offer]], today: str, gpu_max: float, ssd_max: float) -> str:
+def format_message(ranked: dict[str, list[Offer]], today: str, gpu_max: float, ssd_max: float, psu: dict | None = None) -> str:
     lines = [f"🔥 *Ofertas do dia – {today}*"]
     titles = {"gpu": f"🎮 *Placas de vídeo (até {brl(gpu_max)[:-3]})*", "ssd": f"💾 *SSD 1TB (até {brl(ssd_max)[:-3]})*"}
-    for cat in ("gpu", "ssd"):
+    cats = ["gpu", "ssd"]
+    if psu:
+        titles["psu"] = f"🔌 *Fontes {psu['min_watts']}-{psu['max_watts']} W, 80 Plus (até {brl(psu['max_price'])[:-3]})*"
+        cats.append("psu")
+    for cat in cats:
         lines.append("")
         lines.append(titles[cat])
         if not ranked[cat]:
