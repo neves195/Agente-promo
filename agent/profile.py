@@ -42,4 +42,4 @@ def build(rules: dict, profile: dict) -> dict:
         if not 1 <= float(drop["percent"]) <= 90:
             raise ValueError("alerts.drop.percent deve estar entre 1 e 90")
         drop = {"percent": float(drop["percent"]), "categories": list(drop.get("categories") or ["gpu"])}
-    return {**rules, "drop_alert": drop, "gpu": gpu, "ssd": ssd, "psu": psu, "delivery": profile.get("delivery", {}), "targets": targets}
+    return {**rules, "drop_alert": drop, "gpu": gpu, "ssd": ssd, "psu": psu, "delivery": profile.get("delivery", {}), "footer": (profile.get("footer") or "").strip(), "targets": targets}

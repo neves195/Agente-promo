@@ -144,8 +144,14 @@ def main(argv=None):
     if not args.alerts_only:
         print(msg)
 
+    footer = cfg.get("footer")
+    if footer and not args.alerts_only:
+        msg += "\n\n" + footer
+
     hits = hist.new_alerts(alerts.find(offers, cfg["targets"], cfg["drop_alert"]))
     alert_msg = notify.format_alert(hits, cfg["targets"], cfg["drop_alert"]) if hits else None
+    if alert_msg and footer and any(o.source == "Shopee" for o in hits):
+        alert_msg += "\n\n" + footer
     if alert_msg:
         print("\n" + alert_msg)
     if not (args.dry_run or args.fixtures):
