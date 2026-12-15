@@ -31,12 +31,17 @@ wants:
     max_price: 400
     min_price: 150
 
+  # iPhone (para a sua namorada): da geração 15 em diante, novo, loja bem avaliada.
+  iphone:
+    max_price: 7000
+    min_price: 2500        # abaixo disso quase sempre é acessório, réplica ou golpe
+
 alerts:
   # Queda de preço: avisa quando uma oferta estiver X% (ou mais) abaixo do preço normal dos últimos 30 dias.
   # Precisa de alguns dias de histórico (o agente guarda o menor preço por modelo a cada rodada).
   drop:
     percent: 10
-    categories: [gpu]    # gpu | ssd | psu
+    categories: [gpu, iphone]    # gpu | ssd | psu | iphone
   # Preço-alvo: avisa quando uma oferta que passou nos filtros chegar no valor (R$) que você definir.
   # Chaves: modelo de GPU do catálogo do config.yaml, ou "ssd" para qualquer SSD aprovado.
   targets:

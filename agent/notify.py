@@ -25,19 +25,23 @@ def pix_note(o: Offer) -> str:
     return ""
 
 
-def format_message(ranked: dict[str, list[Offer]], today: str, gpu_max: float, ssd_max: float, psu: dict | None = None) -> str:
+def format_message(ranked: dict[str, list[Offer]], today: str, gpu_max: float, ssd_max: float, psu: dict | None = None,
+                   iphone: dict | None = None) -> str:
     lines = [f"🔥 *Ofertas do dia – {today}*"]
     titles = {"gpu": f"🎮 *Placas de vídeo (até {brl(gpu_max)[:-3]})*", "ssd": f"💾 *SSD 1TB (até {brl(ssd_max)[:-3]})*"}
     cats = ["gpu", "ssd"]
     if psu:
         titles["psu"] = f"🔌 *Fontes {psu['min_watts']}-{psu['max_watts']} W, 80 Plus (até {brl(psu['max_price'])[:-3]})*"
         cats.append("psu")
+    if iphone:
+        titles["iphone"] = f"📱 *iPhone {iphone['min_generation']} em diante (até {brl(iphone['max_price'])[:-3]})*"
+        cats.append("iphone")
     for cat in cats:
         lines.append("")
         lines.append(titles[cat])
-        if not ranked[cat]:
+        if not ranked.get(cat):
             lines.append("Nada que valha a pena hoje.")
-        for i, o in enumerate(ranked[cat], 1):
+        for i, o in enumerate(ranked.get(cat, []), 1):
             desc = f" ({o.discount_vs_history:.0%} abaixo do normal)" if o.discount_vs_history >= 0.05 else ""
             name = o.title if len(o.title) <= 70 else o.title[:67] + "..."
             lines.append(f"{i}. {brl(o.price)}{desc} – {name}\n{o.url}{pix_note(o)}{psu_note(o)}")

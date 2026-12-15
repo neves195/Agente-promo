@@ -82,6 +82,9 @@ def download(url: str, progress=_say):
         path = Path(tmp) / "feed.csv"
         with requests.get(url, stream=True, timeout=(20, 180), headers=HEADERS) as r:
             r.raise_for_status()
+            stamp = r.headers.get("Last-Modified") or r.headers.get("ETag")
+            if stamp:                              # mostra se o feed mudou desde a última rodada
+                progress(f"[shopee] versão do feed: {stamp}")
             compressed = bool(r.headers.get("Content-Encoding"))
             total = 0 if compressed else int(r.headers.get("Content-Length") or 0)
             done = last = 0

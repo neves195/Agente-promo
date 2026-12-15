@@ -51,6 +51,14 @@ psu:
                   extensor, extensora, chaveada, "12v", "5v", led, camera, impressora, "tv box",
                   "kit", "mini itx", sfx, "mini pc", testador]
 
+iphone:
+  queries: ["iphone 15", "iphone 16", "iphone 17"]
+  min_generation: 15            # iPhone 15 em diante
+  exclude_words: [usado, usada, seminovo, recondicionado, reembalado, vitrine, defeito, sucata, capa, capinha,
+                  pelicula, "case", cabo, carregador, fonte, fone, suporte, vidro, protetor, adaptador,
+                  compativel, "para iphone", replica, estilo, tipo, inspirado, similar, "para pecas",
+                  ipad, watch]
+
 scoring:
   suspect_below_median: 0.55   # preço < 55% da mediana do grupo => provável golpe, descarta
   top_n: 5

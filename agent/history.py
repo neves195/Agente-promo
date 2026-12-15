@@ -32,7 +32,8 @@ class History:
         for o in offers:
             best[o.model_key] = min(o.price, best.get(o.model_key, o.price))
         for key, price in best.items():
-            self.db.execute("INSERT OR REPLACE INTO prices VALUES (?,?,?)", (today.isoformat(), key, price))
+            self.db.execute("INSERT INTO prices VALUES (?,?,?) ON CONFLICT(day, key) DO UPDATE SET "
+                            "min_price=MIN(min_price, excluded.min_price)", (today.isoformat(), key, price))
         self.db.commit()
 
     def new_alerts(self, offers: list[Offer]) -> list[Offer]:

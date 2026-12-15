@@ -3,7 +3,7 @@ from .models import Offer
 
 
 def target_for(offer: Offer, targets: dict[str, float]) -> float | None:
-    key = offer.model_key if offer.category == "gpu" else offer.category
+    key = offer.model_key if offer.category in ("gpu", "iphone") else offer.category
     return targets.get(key)
 
 

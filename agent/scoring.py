@@ -2,7 +2,7 @@ from .models import Offer
 
 
 def score(offer: Offer) -> float:
-    if offer.category in ("gpu", "psu"):
+    if offer.category in ("gpu", "psu", "iphone"):
         base = offer.perf / (offer.price + offer.extra_cost) * 1000   # GPU: desempenho por R$1000 (já com a fonte nova, se precisar); fonte: watts por R$1000
     else:
         base = 1000 / offer.price * 1000                # TB por R$1000 (1TB fixo)
@@ -13,7 +13,7 @@ def score(offer: Offer) -> float:
 
 
 def rank(offers: list[Offer], top_n: int) -> dict[str, list[Offer]]:
-    out: dict[str, list[Offer]] = {"gpu": [], "ssd": [], "psu": []}
+    out: dict[str, list[Offer]] = {"gpu": [], "ssd": [], "psu": [], "iphone": []}
     for o in offers:
         o.score = score(o)
         out[o.category].append(o)

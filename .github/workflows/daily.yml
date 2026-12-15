@@ -3,8 +3,7 @@ name: Promo agent (ofertas de PC)
 on:
   schedule:
     - cron: "17 11 * * *"     # 08:17 em Brasília: resumo do dia + alertas
-    - cron: "47 * * * *"      # todo início de hora: só alertas (cobre a madrugada)
-    - cron: "7,27 * 11,12 12 *"  # 12.12: mais duas checagens por hora (só alertas); pode apagar depois
+    - cron: "7,37 * * * *"    # a cada 30 min, 24h por dia: só alertas (cobre a madrugada)
   workflow_dispatch:
 
 concurrency:

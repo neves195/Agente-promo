@@ -261,7 +261,7 @@ def test_price_drop_alert_uses_history_and_dedups():
     from agent.history import History
     from agent.models import Offer
     drop = CFG["drop_alert"]
-    assert drop == {"percent": 10.0, "categories": ["gpu"]}
+    assert drop == {"percent": 10.0, "categories": ["gpu", "iphone"]}
     h = History(":memory:")
     today = date(2027, 1, 10)
     for i in range(1, 6):                                    # 5 dias de histórico: menor preço R$ 2.000
@@ -315,3 +315,32 @@ def test_psu_end_to_end(capsys):
     assert "🔌" in out and "MLB-21" in out and "MLB-22" in out
     for bad in ("MLB-23", "MLB-24", "MLB-25", "MLB-26", "MLB-27"):
         assert bad not in out
+
+
+def test_iphone_rules():
+    I = CFG["iphone"]
+    assert filters.match_iphone("Apple iPhone 15 128GB Preto", I) == ("iphone 15", 100.0)
+    assert filters.match_iphone("iPhone 16 Pro Max 256GB", I)[0] == "iphone 16 pro max"
+    assert filters.match_iphone("Apple iPhone 16e 128GB", I)[0] == "iphone 16 e"
+    assert filters.match_iphone("iPhone 14 128GB", I) is None                  # anterior ao 15
+    assert filters.match_iphone("Capa para iPhone 15 Pro", I) is None
+    assert filters.match_iphone("iPhone 15 Pro Seminovo", I) is None
+
+
+def test_iphone_end_to_end(capsys):
+    main(["--fixtures", str(Path(__file__).parent / "fixtures")])
+    out = capsys.readouterr().out
+    assert "📱" in out and "MLB-31" in out and "MLB-37" in out
+    for bad in ("MLB-34", "MLB-35", "MLB-36", "MLB-38"):
+        assert bad not in out
+
+
+def test_history_keeps_lowest_price_of_the_day():
+    from datetime import date
+    from agent.history import History
+    from agent.models import Offer
+    h = History(":memory:")
+    d = date(2027, 1, 1)
+    h.record([Offer("T", "x", 2000, "u", "gpu", "rtx 5060")], d)
+    h.record([Offer("T", "x", 2300, "u", "gpu", "rtx 5060")], d)     # preço subiu na rodada seguinte
+    assert h.db.execute("SELECT min_price FROM prices").fetchone()[0] == 2000

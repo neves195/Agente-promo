@@ -113,7 +113,33 @@ def match_psu(title: str, cfg: dict):
     return explain_psu(title, cfg)[0]
 
 
-def classify(offer: Offer, gpu_cfg: dict, ssd_cfg: dict, psu_cfg: dict | None = None) -> Offer | None:
+IPHONE_RE = re.compile(r"(?<![a-z0-9])iphone (\d{2})(?:\s?(pro max|pro|plus|air|e))?(?![a-z0-9])")
+IPHONE_BASE = {15: 100, 16: 115, 17: 130, 18: 145, 19: 160}          # desempenho/geração (aproximado)
+IPHONE_VARIANT = {None: 0, "e": -10, "plus": 3, "air": 5, "pro": 12, "pro max": 15}
+
+
+def explain_iphone(title: str, cfg: dict):
+    """Devolve (("iphone 16 pro", pontuação), None) se serve, ou (None, motivo da recusa)."""
+    t = norm(title)
+    for w in cfg["exclude_words"]:
+        if _has_word(t, w):
+            return None, f"palavra excluída: {w}"
+    m = IPHONE_RE.search(t)
+    if not m:
+        return None, "não é um iPhone identificável"
+    gen, variant = int(m.group(1)), m.group(2)
+    if gen < cfg["min_generation"] or gen not in IPHONE_BASE:
+        return None, f"iPhone {gen} é anterior ao {cfg['min_generation']}"
+    key = f"iphone {gen}" + (f" {variant}" if variant else "")
+    return (key, float(IPHONE_BASE[gen] + IPHONE_VARIANT[variant])), None
+
+
+def match_iphone(title: str, cfg: dict):
+    return explain_iphone(title, cfg)[0]
+
+
+def classify(offer: Offer, gpu_cfg: dict, ssd_cfg: dict, psu_cfg: dict | None = None,
+             iphone_cfg: dict | None = None) -> Offer | None:
     """Preenche category/model_key/perf ou devolve None se a oferta não serve."""
     if offer.category == "gpu":
         m = match_gpu(offer.title, gpu_cfg)
@@ -130,6 +156,12 @@ def classify(offer: Offer, gpu_cfg: dict, ssd_cfg: dict, psu_cfg: dict | None = 
             return None
         offer.model_key = key
         return offer
+    if offer.category == "iphone" and iphone_cfg:
+        m = match_iphone(offer.title, iphone_cfg)
+        if not m or not (iphone_cfg["min_price"] <= offer.price <= iphone_cfg["max_price"]):
+            return None
+        offer.model_key, offer.perf = m
+        return offer
     if offer.category == "psu" and psu_cfg:
         m = match_psu(offer.title, psu_cfg)
         if not m or not (psu_cfg["min_price"] <= offer.price <= psu_cfg["max_price"]):
@@ -140,7 +172,7 @@ def classify(offer: Offer, gpu_cfg: dict, ssd_cfg: dict, psu_cfg: dict | None = 
 
 
 def _group(o: Offer) -> str:
-    return o.model_key if o.category == "gpu" else o.category
+    return o.model_key if o.category in ("gpu", "iphone") else o.category
 
 
 def drop_suspects(offers: list[Offer], ratio: float) -> list[Offer]:

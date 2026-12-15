@@ -30,7 +30,9 @@ def category_of(cfg: dict):
             return "gpu"
         if filters.match_ssd(title, cfg["ssd"]):
             return "ssd"
-        return "psu" if cfg.get("psu") and filters.match_psu(title, cfg["psu"]) else None
+        if cfg.get("psu") and filters.match_psu(title, cfg["psu"]):
+            return "psu"
+        return "iphone" if cfg.get("iphone") and filters.match_iphone(title, cfg["iphone"]) else None
     return inner
 
 
@@ -45,7 +47,7 @@ def _safe(name: str, gen):
 def collect(cfg: dict, fixtures: str | None):
     shopee_opts = cfg["sources"].get("shopee", {})
     if fixtures:
-        for cat in ("gpu", "ssd", "psu"):
+        for cat in ("gpu", "ssd", "psu", "iphone"):
             f = Path(fixtures) / f"ml_{cat}.json"
             if f.exists():
                 yield from mercadolivre.parse(json.loads(f.read_text()), cat)
@@ -59,7 +61,7 @@ def collect(cfg: dict, fixtures: str | None):
         return
     src = cfg["sources"]
     if src["mercadolivre"]["enabled"]:
-        for cat in ("gpu", "ssd", "psu"):
+        for cat in ("gpu", "ssd", "psu", "iphone"):
             if cfg.get(cat):
                 yield from _safe("Mercado Livre", mercadolivre.fetch(cfg[cat]["queries"], cat, src["mercadolivre"]["limit"]))
     if src["rss"]["enabled"] and src["rss"]["feeds"]:
@@ -129,7 +131,7 @@ def main(argv=None):
     raw = list(collect(cfg, args.fixtures))
     seen, offers = set(), []
     for o in raw:
-        o = filters.classify(o, cfg["gpu"], cfg["ssd"], cfg.get("psu"))
+        o = filters.classify(o, cfg["gpu"], cfg["ssd"], cfg.get("psu"), cfg.get("iphone"))
         if o and o.url not in seen:
             seen.add(o.url)
             offers.append(o)
@@ -140,7 +142,7 @@ def main(argv=None):
     ranked = rank(offers, cfg["scoring"]["top_n"])
     hist.record(offers, today)
 
-    msg = notify.format_message(ranked, today.strftime("%d/%m/%Y"), cfg["gpu"]["max_price"], cfg["ssd"]["max_price"], cfg.get("psu"))
+    msg = notify.format_message(ranked, today.strftime("%d/%m/%Y"), cfg["gpu"]["max_price"], cfg["ssd"]["max_price"], cfg.get("psu"), cfg.get("iphone"))
     if not args.alerts_only:
         print(msg)
 
